@@ -163,6 +163,9 @@ export interface GameDetail {
   installDir: string | null;
   launchArgs: string | null;
   workingDir: string | null;
+  emulatorProfileId: string | null;
+  romPath: string | null;
+  launchUri: string | null;
   status: GameStatus;
   description: string | null;
   developer: string | null;
@@ -219,6 +222,10 @@ export interface NewGameInput {
   executablePath?: string | null;
   installDir?: string | null;
   launchArgs?: string | null;
+  emulatorProfileId?: string | null;
+  romPath?: string | null;
+  launchUri?: string | null;
+  gameSizeBytes?: number | null;
   description?: string | null;
   developer?: string | null;
   publisher?: string | null;
@@ -241,6 +248,9 @@ export interface UpdateGameInput {
   installDir: string | null;
   launchArgs: string | null;
   workingDir: string | null;
+  emulatorProfileId: string | null;
+  romPath: string | null;
+  launchUri: string | null;
   status: GameStatus;
   description: string | null;
   developer: string | null;
@@ -306,6 +316,77 @@ export interface HomeFeed {
   weeklyPlaytime: DailyPlaytimePoint[];
   weeklyTotalSeconds: number;
   recentAchievements: RecentAchievementItem[];
+}
+
+export interface ScanDirectory {
+  id: string;
+  path: string;
+  platformHint: GamePlatform;
+  recursive: boolean;
+  enabled: boolean;
+  lastScannedAt: string | null;
+  createdAt: string;
+}
+
+export interface DetectedGameCandidate {
+  suggestedTitle: string;
+  executablePath: string;
+  installDir: string;
+  platform: GamePlatform;
+  sizeBytes: number;
+  alreadyImported: boolean;
+  duplicateReason: string | null;
+}
+
+export interface ImportCandidateInput {
+  title: string;
+  executablePath: string;
+  installDir: string;
+  platform: GamePlatform;
+  sizeBytes: number;
+}
+
+export interface ImportSummary {
+  importedCount: number;
+  skippedDuplicates: number;
+  errors: string[];
+  importedGameIds: string[];
+}
+
+export interface VerificationReport {
+  checkedCount: number;
+  installedCount: number;
+  newlyMissingCount: number;
+  restoredCount: number;
+  missingTitles: string[];
+}
+
+export interface EmulatorProfile {
+  id: string;
+  name: string;
+  executablePath: string;
+  defaultArgsTemplate: string;
+  romExtensions: string[];
+  workingDir: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateEmulatorProfileInput {
+  name: string;
+  executablePath: string;
+  defaultArgsTemplate?: string | null;
+  romExtensions: string[];
+  workingDir?: string | null;
+}
+
+export interface UpdateEmulatorProfileInput {
+  id: string;
+  name: string;
+  executablePath: string;
+  defaultArgsTemplate: string;
+  romExtensions: string[];
+  workingDir?: string | null;
 }
 
 export interface AppErrorPayload {

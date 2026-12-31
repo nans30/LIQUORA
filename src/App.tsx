@@ -14,11 +14,16 @@ import {
   CreateCollectionModal,
 } from "@/features/library/CollectionsModal";
 import { LibraryView } from "@/features/library/LibraryView";
+import { ScanImportModal } from "@/features/library/ScanImportModal";
 import { ProfileView } from "@/features/profile/ProfileView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { extractErrorMessage } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
-import { toggleFullscreenWindow } from "@/lib/ipc";
+import {
+  subscribeDragDrop,
+  subscribeScanDirChanged,
+  toggleFullscreenWindow,
+} from "@/lib/ipc";
 import { useAppStore } from "@/stores/appStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -46,6 +51,7 @@ export function App() {
   const gamesError = useLibraryStore((s) => s.gamesError);
   const filterOptions = useLibraryStore((s) => s.filterOptions);
   const collections = useLibraryStore((s) => s.collections);
+  const scanDirectories = useLibraryStore((s) => s.scanDirectories);
   const query = useLibraryStore((s) => s.query);
   const viewMode = useLibraryStore((s) => s.viewMode);
   const selectedGameDetail = useLibraryStore((s) => s.selectedGameDetail);
@@ -73,10 +79,21 @@ export function App() {
   const addCollection = useLibraryStore((s) => s.addCollection);
   const removeCollection = useLibraryStore((s) => s.removeCollection);
   const assignGameCollections = useLibraryStore((s) => s.assignGameCollections);
+  const loadScanDirectories = useLibraryStore((s) => s.loadScanDirectories);
+  const addScanDir = useLibraryStore((s) => s.addScanDir);
+  const removeScanDir = useLibraryStore((s) => s.removeScanDir);
+  const importCandidates = useLibraryStore((s) => s.importCandidates);
+  const importExePaths = useLibraryStore((s) => s.importExePaths);
+  const verifyInstallations = useLibraryStore((s) => s.verifyInstallations);
+  const loadEmulatorProfiles = useLibraryStore((s) => s.loadEmulatorProfiles);
 
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerInitialDir, setScannerInitialDir] = useState<string | null>(null);
+  const [verifyingFiles, setVerifyingFiles] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [createCollectionOpen, setCreateCollectionOpen] = useState(false);
   const [assignModalTarget, setAssignModalTarget] = useState<{
     id: string;
@@ -92,8 +109,78 @@ export function App() {
 
   useEffect(() => {
     if (!bootstrapped) return;
-    void Promise.all([loadHome(), loadLibrary(), loadCollections()]);
-  }, [bootstrapped, loadHome, loadLibrary, loadCollections]);
+    void Promise.all([
+      loadHome(),
+      loadLibrary(),
+      loadCollections(),
+      loadScanDirectories(),
+      loadEmulatorProfiles(),
+    ]);
+  }, [
+    bootstrapped,
+    loadHome,
+    loadLibrary,
+    loadCollections,
+    loadScanDirectories,
+    loadEmulatorProfiles,
+  ]);
+
+  useEffect(() => {
+    if (!bootstrapped) return;
+    let disposeDrag: (() => void) | null = null;
+    let disposeWatch: (() => void) | null = null;
+
+    void subscribeDragDrop({
+      onEnter: () => setDragActive(true),
+      onLeave: () => setDragActive(false),
+      onDrop: (paths) => {
+        if (paths.length === 0) return;
+        const exePaths = paths.filter((p) => /\.(exe|appimage|sh)$/i.test(p));
+        if (exePaths.length > 0) {
+          void importExePaths(exePaths, "local")
+            .then((summary) => {
+              pushToast({
+                kind: "success",
+                title: `Imported ${summary.importedCount} dropped game(s)`,
+                description:
+                  summary.skippedDuplicates > 0
+                    ? `${summary.skippedDuplicates} duplicate(s) skipped`
+                    : undefined,
+              });
+              setActiveSection("library");
+            })
+            .catch((err) => {
+              pushToast({
+                kind: "error",
+                title: "Drag & drop import failed",
+                description: extractErrorMessage(err),
+              });
+            });
+        } else {
+          setScannerInitialDir(paths[0]);
+          setScannerOpen(true);
+          setActiveSection("library");
+        }
+      },
+    }).then((fn) => {
+      disposeDrag = fn;
+    });
+
+    void subscribeScanDirChanged((payload) => {
+      pushToast({
+        kind: "info",
+        title: "Watched game folder changed",
+        description: payload.path || "Run Scan Folder to import new titles.",
+      });
+    }).then((fn) => {
+      disposeWatch = fn;
+    });
+
+    return () => {
+      disposeDrag?.();
+      disposeWatch?.();
+    };
+  }, [bootstrapped, importExePaths, pushToast, setActiveSection]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -240,6 +327,31 @@ export function App() {
                       onResetFilters={() => void resetFilters()}
                       onChangeViewMode={setViewMode}
                       onOpenAddGame={() => setAddGameOpen(true)}
+                      onOpenScanner={() => {
+                        setScannerInitialDir(null);
+                        setScannerOpen(true);
+                      }}
+                      onVerifyInstallations={() => {
+                        setVerifyingFiles(true);
+                        void verifyInstallations()
+                          .then((report) => {
+                            pushToast({
+                              kind: report.newlyMissingCount > 0 ? "info" : "success",
+                              title: `Verified ${report.checkedCount} installed game(s)`,
+                              description: `${report.installedCount} ready, ${report.newlyMissingCount} newly missing, ${report.restoredCount} restored.`,
+                            });
+                          })
+                          .catch((err) => {
+                            pushToast({
+                              kind: "error",
+                              title: "Verification failed",
+                              description: extractErrorMessage(err),
+                            });
+                          })
+                          .finally(() => setVerifyingFiles(false));
+                      }}
+                      verifying={verifyingFiles}
+                      dragActive={dragActive}
                       onOpenGame={handleOpenGame}
                       onQuickLaunch={(g) => void handleLaunchGame(g)}
                       onToggleFavorite={(g) => {
@@ -363,6 +475,36 @@ export function App() {
             title: `Added ${created.title}`,
             description: "Saved to local SQLite library",
           });
+        }}
+      />
+
+      <ScanImportModal
+        open={scannerOpen}
+        initialFolderPath={scannerInitialDir}
+        scanDirectories={scanDirectories}
+        onClose={() => {
+          setScannerOpen(false);
+          setScannerInitialDir(null);
+        }}
+        onAddDirectory={async (path) => {
+          await addScanDir(path, "local", true);
+          pushToast({ kind: "success", title: "Added watched directory", description: path });
+        }}
+        onDeleteDirectory={async (id) => {
+          await removeScanDir(id);
+          pushToast({ kind: "info", title: "Removed watched directory" });
+        }}
+        onImportCandidates={async (items) => {
+          const summary = await importCandidates(items);
+          pushToast({
+            kind: "success",
+            title: `Imported ${summary.importedCount} game(s)`,
+            description:
+              summary.skippedDuplicates > 0
+                ? `${summary.skippedDuplicates} duplicate(s) skipped`
+                : undefined,
+          });
+          return summary;
         }}
       />
 

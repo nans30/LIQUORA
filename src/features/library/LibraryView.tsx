@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  FolderOpenIcon,
   GridViewIcon,
   ListViewIcon,
   PlayIcon,
   PlusIcon,
+  RefreshIcon,
   SearchIcon,
   StarIcon,
   TrashIcon,
@@ -45,6 +47,10 @@ interface LibraryViewProps {
   onResetFilters: () => void;
   onChangeViewMode: (mode: "grid" | "list") => void;
   onOpenAddGame: () => void;
+  onOpenScanner: () => void;
+  onVerifyInstallations: () => void;
+  verifying: boolean;
+  dragActive: boolean;
   onOpenGame: (id: string) => void;
   onQuickLaunch: (game: GameCardItem) => void;
   onToggleFavorite: (game: GameCardItem) => void;
@@ -69,6 +75,10 @@ export function LibraryView({
   onResetFilters,
   onChangeViewMode,
   onOpenAddGame,
+  onOpenScanner,
+  onVerifyInstallations,
+  verifying,
+  dragActive,
   onOpenGame,
   onQuickLaunch,
   onToggleFavorite,
@@ -198,7 +208,19 @@ export function LibraryView({
     : [];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-100px)] min-h-[520px] space-y-4">
+    <div className="relative flex flex-col h-[calc(100vh-100px)] min-h-[520px] space-y-4">
+      {dragActive ? (
+        <div className="pointer-events-none absolute inset-0 z-40 rounded-[10px] border-2 border-dashed border-[#00E5FF] bg-[#0A0A0C]/85 flex flex-col items-center justify-center gap-2 text-center p-6">
+          <FolderOpenIcon className="w-8 h-8 text-[#00E5FF]" />
+          <p className="font-display text-3xl font-bold uppercase tracking-wide text-[#F5F5F5]">
+            Drop Executable or Game Folder
+          </p>
+          <p className="text-xs font-mono text-[#92929D]">
+            Drop .exe files to import directly, or drop a folder to scan recursively
+          </p>
+        </div>
+      ) : null}
+
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 shrink-0">
         <div>
           <div className="flex items-center gap-3">
@@ -223,6 +245,23 @@ export function LibraryView({
               Delete Collection
             </Button>
           ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={verifying}
+            leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
+            onClick={onVerifyInstallations}
+          >
+            Verify Files
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<FolderOpenIcon className="w-3.5 h-3.5" />}
+            onClick={onOpenScanner}
+          >
+            Scan Folder
+          </Button>
           <Button
             variant="primary"
             size="sm"

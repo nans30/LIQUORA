@@ -1,24 +1,35 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
   AppBootstrap,
   AppSettings,
   CollectionSummary,
+  CreateEmulatorProfileInput,
+  DetectedGameCandidate,
+  EmulatorProfile,
   GameCardItem,
   GameDetail,
   GameMediaItem,
+  GamePlatform,
   HomeFeed,
+  ImportCandidateInput,
+  ImportSummary,
   LaunchResult,
   LibraryFilterOptions,
   LibraryQueryInput,
   LibrarySummary,
   NewGameInput,
+  ScanDirectory,
   SystemHealth,
+  UpdateEmulatorProfileInput,
   UpdateGameInput,
   UpdateProfileInput,
   UpsertMediaInput,
   UserProfile,
+  VerificationReport,
 } from "@/types/ipc";
 
 const FALLBACK_SETTINGS_KEY = "liquora_preview_settings_v1";
@@ -88,6 +99,22 @@ export async function pickDirectory(): Promise<string | null> {
   const result = await openDialog({
     multiple: false,
     directory: true,
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function pickRomFile(extensions?: string[]): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const cleanExts = (extensions ?? [])
+    .map((e) => e.replace(/^\./, "").trim())
+    .filter(Boolean);
+  const result = await openDialog({
+    multiple: false,
+    directory: false,
+    filters:
+      cleanExts.length > 0
+        ? [{ name: "ROM Image", extensions: cleanExts }]
+        : undefined,
   });
   return typeof result === "string" ? result : null;
 }
@@ -363,6 +390,9 @@ export async function createGame(input: NewGameInput): Promise<GameDetail> {
       installDir: input.installDir ?? null,
       launchArgs: input.launchArgs ?? null,
       workingDir: null,
+      emulatorProfileId: input.emulatorProfileId ?? null,
+      romPath: input.romPath ?? null,
+      launchUri: input.launchUri ?? null,
       status: "installed",
       description: input.description ?? null,
       developer: input.developer ?? null,
@@ -585,6 +615,145 @@ export async function setGameCollections(
   }
   return invoke<string[]>("set_game_collections", {
     input: { gameId, collectionIds },
+  });
+}
+
+export async function listScanDirectories(): Promise<ScanDirectory[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<ScanDirectory[]>("list_scan_directories");
+}
+
+export async function addScanDirectory(
+  path: string,
+  platformHint: GamePlatform = "local",
+  recursive = true,
+): Promise<ScanDirectory> {
+  if (!isTauriRuntime()) {
+    throw new Error("Folder scanning requires the LIQUORA desktop runtime.");
+  }
+  return invoke<ScanDirectory>("add_scan_directory", {
+    input: { path, platformHint, recursive },
+  });
+}
+
+export async function toggleScanDirectory(
+  id: string,
+  enabled: boolean,
+): Promise<ScanDirectory> {
+  if (!isTauriRuntime()) {
+    throw new Error("Folder scanning requires the LIQUORA desktop runtime.");
+  }
+  return invoke<ScanDirectory>("toggle_scan_directory", { id, enabled });
+}
+
+export async function deleteScanDirectory(id: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("delete_scan_directory", { id });
+}
+
+export async function scanSingleDirectory(
+  path: string,
+  platformHint: GamePlatform = "local",
+  recursive = true,
+): Promise<DetectedGameCandidate[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<DetectedGameCandidate[]>("scan_single_directory", {
+    path,
+    platformHint,
+    recursive,
+  });
+}
+
+export async function scanAllDirectories(): Promise<DetectedGameCandidate[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<DetectedGameCandidate[]>("scan_all_directories");
+}
+
+export async function importDetectedGames(
+  items: ImportCandidateInput[],
+): Promise<ImportSummary> {
+  if (!isTauriRuntime()) {
+    return { importedCount: 0, skippedDuplicates: 0, errors: [], importedGameIds: [] };
+  }
+  return invoke<ImportSummary>("import_detected_games", { items });
+}
+
+export async function importExecutablePaths(
+  paths: string[],
+  platform: GamePlatform = "local",
+): Promise<ImportSummary> {
+  if (!isTauriRuntime()) {
+    return { importedCount: 0, skippedDuplicates: 0, errors: [], importedGameIds: [] };
+  }
+  return invoke<ImportSummary>("import_executable_paths", { paths, platform });
+}
+
+export async function verifyLibraryInstallations(): Promise<VerificationReport> {
+  if (!isTauriRuntime()) {
+    return {
+      checkedCount: 0,
+      installedCount: 0,
+      newlyMissingCount: 0,
+      restoredCount: 0,
+      missingTitles: [],
+    };
+  }
+  return invoke<VerificationReport>("verify_library_installations");
+}
+
+export async function listEmulatorProfiles(): Promise<EmulatorProfile[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<EmulatorProfile[]>("list_emulator_profiles");
+}
+
+export async function createEmulatorProfile(
+  input: CreateEmulatorProfileInput,
+): Promise<EmulatorProfile> {
+  if (!isTauriRuntime()) {
+    throw new Error("Emulator profiles require the LIQUORA desktop runtime.");
+  }
+  return invoke<EmulatorProfile>("create_emulator_profile", { input });
+}
+
+export async function updateEmulatorProfile(
+  input: UpdateEmulatorProfileInput,
+): Promise<EmulatorProfile> {
+  if (!isTauriRuntime()) {
+    throw new Error("Emulator profiles require the LIQUORA desktop runtime.");
+  }
+  return invoke<EmulatorProfile>("update_emulator_profile", { input });
+}
+
+export async function deleteEmulatorProfile(id: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("delete_emulator_profile", { id });
+}
+
+export async function subscribeDragDrop(callbacks: {
+  onEnter?: () => void;
+  onLeave?: () => void;
+  onDrop: (paths: string[]) => void;
+}): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+    if (event.payload.type === "enter" || event.payload.type === "over") {
+      callbacks.onEnter?.();
+    } else if (event.payload.type === "leave") {
+      callbacks.onLeave?.();
+    } else if (event.payload.type === "drop") {
+      callbacks.onLeave?.();
+      callbacks.onDrop(event.payload.paths);
+    }
+  });
+  return unlisten;
+}
+
+export async function subscribeScanDirChanged(
+  handler: (payload: { path: string; kind: string }) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<{ path: string; kind: string }>("liquora://scan-dir-changed", (ev) => {
+    handler(ev.payload);
   });
 }
 

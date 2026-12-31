@@ -1,36 +1,55 @@
 import { create } from "zustand";
 import { extractErrorMessage } from "@/lib/format";
 import {
+  addScanDirectory,
   createCollection,
+  createEmulatorProfile,
   createGame,
   deleteCollection,
+  deleteEmulatorProfile,
   deleteGame,
   deleteGameMedia,
+  deleteScanDirectory,
   getGameDetail,
   getHomeFeed,
   getLibraryFilters,
+  importDetectedGames,
+  importExecutablePaths,
   launchGame,
   listCollections,
+  listEmulatorProfiles,
   listGames,
+  listScanDirectories,
   renameCollection,
   setGameCollections,
   toggleGameFavorite,
   toggleGameHidden,
+  toggleScanDirectory,
+  updateEmulatorProfile,
   updateGame,
   updateGameNotes,
   upsertGameMedia,
+  verifyLibraryInstallations,
 } from "@/lib/ipc";
 import type {
   CollectionSummary,
+  CreateEmulatorProfileInput,
+  EmulatorProfile,
   GameCardItem,
   GameDetail,
+  GamePlatform,
   HomeFeed,
+  ImportCandidateInput,
+  ImportSummary,
   LaunchResult,
   LibraryFilterOptions,
   LibraryQueryInput,
   NewGameInput,
+  ScanDirectory,
+  UpdateEmulatorProfileInput,
   UpdateGameInput,
   UpsertMediaInput,
+  VerificationReport,
 } from "@/types/ipc";
 
 interface LibraryStoreState {
@@ -43,6 +62,8 @@ interface LibraryStoreState {
   gamesError: string | null;
   filterOptions: LibraryFilterOptions;
   collections: CollectionSummary[];
+  scanDirectories: ScanDirectory[];
+  emulatorProfiles: EmulatorProfile[];
 
   query: LibraryQueryInput;
   viewMode: "grid" | "list";
@@ -77,6 +98,19 @@ interface LibraryStoreState {
   editCollection: (id: string, name: string, description?: string) => Promise<void>;
   removeCollection: (id: string) => Promise<void>;
   assignGameCollections: (gameId: string, collectionIds: string[]) => Promise<void>;
+
+  loadScanDirectories: () => Promise<void>;
+  addScanDir: (path: string, platformHint?: GamePlatform, recursive?: boolean) => Promise<ScanDirectory>;
+  toggleScanDir: (id: string, enabled: boolean) => Promise<void>;
+  removeScanDir: (id: string) => Promise<void>;
+  importCandidates: (items: ImportCandidateInput[]) => Promise<ImportSummary>;
+  importExePaths: (paths: string[], platform?: GamePlatform) => Promise<ImportSummary>;
+  verifyInstallations: () => Promise<VerificationReport>;
+
+  loadEmulatorProfiles: () => Promise<void>;
+  addEmulatorProfile: (input: CreateEmulatorProfileInput) => Promise<EmulatorProfile>;
+  saveEmulatorProfile: (input: UpdateEmulatorProfileInput) => Promise<EmulatorProfile>;
+  removeEmulatorProfile: (id: string) => Promise<void>;
 }
 
 const DEFAULT_QUERY: LibraryQueryInput = {
@@ -102,6 +136,8 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => ({
   gamesError: null,
   filterOptions: { platforms: [], genres: [], years: [], statuses: [] },
   collections: [],
+  scanDirectories: [],
+  emulatorProfiles: [],
 
   query: { ...DEFAULT_QUERY },
   viewMode: "grid",
@@ -278,5 +314,74 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => ({
       set({ selectedGameDetail: { ...currentDetail, collectionIds: updated } });
     }
     await Promise.all([get().loadCollections(), get().loadLibrary()]);
+  },
+
+  loadScanDirectories: async () => {
+    try {
+      const scanDirectories = await listScanDirectories();
+      set({ scanDirectories });
+    } catch {
+      // Non-fatal
+    }
+  },
+
+  addScanDir: async (path, platformHint = "local", recursive = true) => {
+    const created = await addScanDirectory(path, platformHint, recursive);
+    await get().loadScanDirectories();
+    return created;
+  },
+
+  toggleScanDir: async (id, enabled) => {
+    await toggleScanDirectory(id, enabled);
+    await get().loadScanDirectories();
+  },
+
+  removeScanDir: async (id) => {
+    await deleteScanDirectory(id);
+    await get().loadScanDirectories();
+  },
+
+  importCandidates: async (items) => {
+    const summary = await importDetectedGames(items);
+    await Promise.all([get().loadLibrary(), get().loadHome()]);
+    return summary;
+  },
+
+  importExePaths: async (paths, platform = "local") => {
+    const summary = await importExecutablePaths(paths, platform);
+    await Promise.all([get().loadLibrary(), get().loadHome()]);
+    return summary;
+  },
+
+  verifyInstallations: async () => {
+    const report = await verifyLibraryInstallations();
+    await Promise.all([get().loadLibrary(), get().loadHome()]);
+    return report;
+  },
+
+  loadEmulatorProfiles: async () => {
+    try {
+      const emulatorProfiles = await listEmulatorProfiles();
+      set({ emulatorProfiles });
+    } catch {
+      // Non-fatal
+    }
+  },
+
+  addEmulatorProfile: async (input) => {
+    const created = await createEmulatorProfile(input);
+    await get().loadEmulatorProfiles();
+    return created;
+  },
+
+  saveEmulatorProfile: async (input) => {
+    const updated = await updateEmulatorProfile(input);
+    await get().loadEmulatorProfiles();
+    return updated;
+  },
+
+  removeEmulatorProfile: async (id) => {
+    await deleteEmulatorProfile(id);
+    await get().loadEmulatorProfiles();
   },
 }));
