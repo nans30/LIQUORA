@@ -1,16 +1,30 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
   AppBootstrap,
   AppSettings,
+  CollectionSummary,
+  GameCardItem,
+  GameDetail,
+  GameMediaItem,
+  HomeFeed,
+  LaunchResult,
+  LibraryFilterOptions,
+  LibraryQueryInput,
   LibrarySummary,
+  NewGameInput,
   SystemHealth,
+  UpdateGameInput,
   UpdateProfileInput,
+  UpsertMediaInput,
   UserProfile,
 } from "@/types/ipc";
 
 const FALLBACK_SETTINGS_KEY = "liquora_preview_settings_v1";
 const FALLBACK_PROFILE_KEY = "liquora_preview_profile_v1";
+const FALLBACK_GAMES_KEY = "liquora_preview_games_v1";
+const FALLBACK_COLLECTIONS_KEY = "liquora_preview_collections_v1";
 
 const DEFAULT_SETTINGS: AppSettings = {
   language: "en",
@@ -29,6 +43,53 @@ export function isTauriRuntime(): boolean {
     "__TAURI_INTERNALS__" in window &&
     Boolean((window as unknown as Record<string, unknown>).__TAURI_INTERNALS__)
   );
+}
+
+export function resolveMediaSrc(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const trimmed = path.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:")
+  ) {
+    return trimmed;
+  }
+  if (isTauriRuntime()) {
+    return convertFileSrc(trimmed);
+  }
+  return trimmed;
+}
+
+export async function pickExecutableFile(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const result = await openDialog({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Executable", extensions: ["exe", "bat", "cmd", "lnk", "sh", "AppImage"] }],
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function pickImageFile(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const result = await openDialog({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "avif"] }],
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function pickDirectory(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const result = await openDialog({
+    multiple: false,
+    directory: true,
+  });
+  return typeof result === "string" ? result : null;
 }
 
 function readLocalSettings(): AppSettings {
@@ -74,8 +135,64 @@ function readLocalProfile(): UserProfile {
   }
 }
 
+function readLocalGames(): GameDetail[] {
+  try {
+    const raw = localStorage.getItem(FALLBACK_GAMES_KEY);
+    return raw ? (JSON.parse(raw) as GameDetail[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalGames(games: GameDetail[]): void {
+  localStorage.setItem(FALLBACK_GAMES_KEY, JSON.stringify(games));
+}
+
+function readLocalCollections(): CollectionSummary[] {
+  try {
+    const raw = localStorage.getItem(FALLBACK_COLLECTIONS_KEY);
+    return raw ? (JSON.parse(raw) as CollectionSummary[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCollections(items: CollectionSummary[]): void {
+  localStorage.setItem(FALLBACK_COLLECTIONS_KEY, JSON.stringify(items));
+}
+
+function detailToCard(d: GameDetail): GameCardItem {
+  return {
+    id: d.id,
+    title: d.title,
+    platform: d.platform,
+    platformAppId: d.platformAppId,
+    status: d.status,
+    releaseYear: d.releaseYear,
+    genres: d.genres,
+    developer: d.developer,
+    localPlaytimeSeconds: d.localPlaytimeSeconds,
+    platformPlaytimeSeconds: d.platformPlaytimeSeconds,
+    totalPlaytimeSeconds: d.totalPlaytimeSeconds,
+    lastPlayedAt: d.lastPlayedAt,
+    isFavorite: d.isFavorite,
+    isHidden: d.isHidden,
+    addedAt: d.addedAt,
+    coverPath: d.coverPath,
+    bannerPath: d.bannerPath,
+    logoPath: d.logoPath,
+    executablePath: d.executablePath,
+    installDir: d.installDir,
+    collectionIds: d.collectionIds,
+    achievementsUnlocked: d.achievementsUnlocked,
+    achievementsTotal: d.achievementsTotal,
+  };
+}
+
 export async function getAppBootstrap(): Promise<AppBootstrap> {
   if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const visible = games.filter((g) => !g.isHidden);
     return {
       health: {
         appVersion: "0.1.0",
@@ -92,11 +209,11 @@ export async function getAppBootstrap(): Promise<AppBootstrap> {
       settings: readLocalSettings(),
       profile: readLocalProfile(),
       summary: {
-        totalGames: 0,
-        installedGames: 0,
-        favoriteGames: 0,
-        totalCollections: 0,
-        totalPlaytimeSeconds: 0,
+        totalGames: visible.length,
+        installedGames: visible.filter((g) => g.status === "installed").length,
+        favoriteGames: visible.filter((g) => g.isFavorite).length,
+        totalCollections: readLocalCollections().length,
+        totalPlaytimeSeconds: games.reduce((sum, g) => sum + g.totalPlaytimeSeconds, 0),
         totalAchievementsUnlocked: 0,
         totalSaveBackups: 0,
         scanDirectoryCount: 0,
@@ -132,18 +249,13 @@ export async function updateSetting<K extends keyof AppSettings>(
     localStorage.setItem(FALLBACK_SETTINGS_KEY, JSON.stringify(next));
     return next;
   }
-
-  return invoke<AppSettings>("update_setting", {
-    input: { key, value },
-  });
+  return invoke<AppSettings>("update_setting", { input: { key, value } });
 }
 
 export async function updateProfile(input: UpdateProfileInput): Promise<UserProfile> {
   if (!isTauriRuntime()) {
     const username = input.username.trim();
-    if (!username) {
-      throw new Error("Username cannot be empty");
-    }
+    if (!username) throw new Error("Username cannot be empty");
     const current = readLocalProfile();
     const next: UserProfile = {
       ...current,
@@ -156,8 +268,324 @@ export async function updateProfile(input: UpdateProfileInput): Promise<UserProf
     localStorage.setItem(FALLBACK_PROFILE_KEY, JSON.stringify(next));
     return next;
   }
-
   return invoke<UserProfile>("update_profile", { input });
+}
+
+export async function getHomeFeed(): Promise<HomeFeed> {
+  if (!isTauriRuntime()) {
+    const cards = readLocalGames()
+      .filter((g) => !g.isHidden)
+      .map(detailToCard);
+    const played = cards
+      .filter((g) => g.lastPlayedAt)
+      .sort((a, b) => (b.lastPlayedAt ?? "").localeCompare(a.lastPlayedAt ?? ""));
+    const favs = cards.filter((g) => g.isFavorite);
+    const recent = [...cards].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(Date.now() - (6 - i) * 86400_000);
+      return {
+        date: d.toISOString().slice(0, 10),
+        dayLabel: d.toLocaleDateString("en-US", { weekday: "short" }),
+        seconds: 0,
+      };
+    });
+    return {
+      featured: played[0] ?? favs[0] ?? recent[0] ?? null,
+      continuePlaying: played.slice(0, 6),
+      recentlyPlayed: played.slice(0, 8),
+      favoriteGames: favs.slice(0, 10),
+      recentlyAdded: recent.slice(0, 10),
+      weeklyPlaytime: days,
+      weeklyTotalSeconds: 0,
+      recentAchievements: [],
+    };
+  }
+  return invoke<HomeFeed>("get_home_feed");
+}
+
+export async function listGames(query?: LibraryQueryInput): Promise<GameCardItem[]> {
+  if (!isTauriRuntime()) {
+    const q = query ?? {};
+    let items = readLocalGames().map(detailToCard);
+    items = items.filter((g) => (q.hiddenOnly ? g.isHidden : !g.isHidden));
+    if (q.favoritesOnly) items = items.filter((g) => g.isFavorite);
+    if (q.platform && q.platform !== "all") items = items.filter((g) => g.platform === q.platform);
+    if (q.status && q.status !== "all") items = items.filter((g) => g.status === q.status);
+    if (q.year) items = items.filter((g) => g.releaseYear === q.year);
+    if (q.genre && q.genre !== "all") {
+      items = items.filter((g) => g.genres.some((x) => x.toLowerCase() === q.genre!.toLowerCase()));
+    }
+    if (q.collectionId && q.collectionId !== "all") {
+      items = items.filter((g) => g.collectionIds.includes(q.collectionId!));
+    }
+    if (q.search?.trim()) {
+      const term = q.search.trim().toLowerCase();
+      items = items.filter((g) => g.title.toLowerCase().includes(term));
+    }
+    return items;
+  }
+  return invoke<GameCardItem[]>("list_games", { query: query ?? {} });
+}
+
+export async function getLibraryFilters(): Promise<LibraryFilterOptions> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    return {
+      platforms: Array.from(new Set(games.map((g) => g.platform))),
+      genres: Array.from(new Set(games.flatMap((g) => g.genres))).sort(),
+      years: Array.from(
+        new Set(games.map((g) => g.releaseYear).filter((y): y is number => y !== null)),
+      ).sort((a, b) => b - a),
+      statuses: Array.from(new Set(games.map((g) => g.status))),
+    };
+  }
+  return invoke<LibraryFilterOptions>("get_library_filters");
+}
+
+export async function getGameDetail(id: string): Promise<GameDetail> {
+  if (!isTauriRuntime()) {
+    const found = readLocalGames().find((g) => g.id === id);
+    if (!found) throw new Error("Game not found");
+    return found;
+  }
+  return invoke<GameDetail>("get_game_detail", { id });
+}
+
+export async function createGame(input: NewGameInput): Promise<GameDetail> {
+  if (!isTauriRuntime()) {
+    const now = new Date().toISOString();
+    const detail: GameDetail = {
+      id: crypto.randomUUID(),
+      title: input.title.trim(),
+      platform: input.platform,
+      platformAppId: input.platformAppId ?? null,
+      executablePath: input.executablePath ?? null,
+      installDir: input.installDir ?? null,
+      launchArgs: input.launchArgs ?? null,
+      workingDir: null,
+      status: "installed",
+      description: input.description ?? null,
+      developer: input.developer ?? null,
+      publisher: input.publisher ?? null,
+      releaseDate: input.releaseDate ?? null,
+      releaseYear: input.releaseYear ?? null,
+      genres: input.genres ?? [],
+      systemRequirements: null,
+      gameSizeBytes: 0,
+      gameVersion: input.gameVersion ?? null,
+      saveGameDir: input.saveGameDir ?? null,
+      personalNotes: "",
+      localPlaytimeSeconds: 0,
+      platformPlaytimeSeconds: 0,
+      totalPlaytimeSeconds: 0,
+      lastPlayedAt: null,
+      isFavorite: false,
+      isHidden: false,
+      addedAt: now,
+      updatedAt: now,
+      coverPath: input.coverPath ?? null,
+      bannerPath: input.bannerPath ?? null,
+      logoPath: input.logoPath ?? null,
+      media: [],
+      collectionIds: [],
+      achievementsUnlocked: 0,
+      achievementsTotal: 0,
+    };
+    writeLocalGames([...readLocalGames(), detail]);
+    return detail;
+  }
+  return invoke<GameDetail>("create_game", { input });
+}
+
+export async function updateGame(input: UpdateGameInput): Promise<GameDetail> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === input.id);
+    if (idx < 0) throw new Error("Game not found");
+    const updated: GameDetail = {
+      ...games[idx],
+      ...input,
+      gameSizeBytes: input.gameSizeBytes ?? games[idx].gameSizeBytes,
+      personalNotes: input.personalNotes ?? games[idx].personalNotes,
+      updatedAt: new Date().toISOString(),
+    };
+    games[idx] = updated;
+    writeLocalGames(games);
+    return updated;
+  }
+  return invoke<GameDetail>("update_game", { input });
+}
+
+export async function updateGameNotes(id: string, notes: string): Promise<GameDetail> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === id);
+    if (idx < 0) throw new Error("Game not found");
+    games[idx] = { ...games[idx], personalNotes: notes, updatedAt: new Date().toISOString() };
+    writeLocalGames(games);
+    return games[idx];
+  }
+  return invoke<GameDetail>("update_game_notes", { id, notes });
+}
+
+export async function toggleGameFavorite(id: string): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === id);
+    if (idx < 0) throw new Error("Game not found");
+    games[idx].isFavorite = !games[idx].isFavorite;
+    writeLocalGames(games);
+    return games[idx].isFavorite;
+  }
+  return invoke<boolean>("toggle_game_favorite", { id });
+}
+
+export async function toggleGameHidden(id: string): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === id);
+    if (idx < 0) throw new Error("Game not found");
+    games[idx].isHidden = !games[idx].isHidden;
+    writeLocalGames(games);
+    return games[idx].isHidden;
+  }
+  return invoke<boolean>("toggle_game_hidden", { id });
+}
+
+export async function deleteGame(id: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeLocalGames(readLocalGames().filter((g) => g.id !== id));
+    return;
+  }
+  await invoke<void>("delete_game", { id });
+}
+
+export async function upsertGameMedia(input: UpsertMediaInput): Promise<GameMediaItem> {
+  if (!isTauriRuntime()) {
+    const item: GameMediaItem = {
+      id: crypto.randomUUID(),
+      gameId: input.gameId,
+      kind: input.kind,
+      source: "custom",
+      filePath: input.filePath ?? null,
+      remoteUrl: input.remoteUrl ?? null,
+      isPrimary: input.isPrimary,
+      createdAt: new Date().toISOString(),
+    };
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === input.gameId);
+    if (idx >= 0) {
+      games[idx].media = [item, ...games[idx].media];
+      const src = item.filePath ?? item.remoteUrl;
+      if (item.kind === "cover") games[idx].coverPath = src;
+      if (item.kind === "banner") games[idx].bannerPath = src;
+      if (item.kind === "logo") games[idx].logoPath = src;
+      writeLocalGames(games);
+    }
+    return item;
+  }
+  return invoke<GameMediaItem>("upsert_game_media", { input });
+}
+
+export async function deleteGameMedia(mediaId: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames().map((g) => ({
+      ...g,
+      media: g.media.filter((m) => m.id !== mediaId),
+    }));
+    writeLocalGames(games);
+    return;
+  }
+  await invoke<void>("delete_game_media", { mediaId });
+}
+
+export async function launchGame(id: string): Promise<LaunchResult> {
+  if (!isTauriRuntime()) {
+    throw new Error("Game launching requires the LIQUORA desktop runtime.");
+  }
+  return invoke<LaunchResult>("launch_game", { id });
+}
+
+export async function openPathInExplorer(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("open_path_in_explorer", { path });
+}
+
+export async function listCollections(): Promise<CollectionSummary[]> {
+  if (!isTauriRuntime()) return readLocalCollections();
+  return invoke<CollectionSummary[]>("list_collections");
+}
+
+export async function createCollection(
+  name: string,
+  description?: string,
+): Promise<CollectionSummary> {
+  if (!isTauriRuntime()) {
+    const now = new Date().toISOString();
+    const item: CollectionSummary = {
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      description: description?.trim() ?? "",
+      accentColor: "#00E5FF",
+      gameCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    writeLocalCollections([...readLocalCollections(), item]);
+    return item;
+  }
+  return invoke<CollectionSummary>("create_collection", {
+    input: { name, description: description ?? null, accentColor: null },
+  });
+}
+
+export async function renameCollection(
+  id: string,
+  name: string,
+  description?: string,
+): Promise<CollectionSummary> {
+  if (!isTauriRuntime()) {
+    const items = readLocalCollections();
+    const idx = items.findIndex((c) => c.id === id);
+    if (idx < 0) throw new Error("Collection not found");
+    items[idx] = {
+      ...items[idx],
+      name: name.trim(),
+      description: description?.trim() ?? "",
+      updatedAt: new Date().toISOString(),
+    };
+    writeLocalCollections(items);
+    return items[idx];
+  }
+  return invoke<CollectionSummary>("rename_collection", {
+    input: { id, name, description: description ?? null },
+  });
+}
+
+export async function deleteCollection(id: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    writeLocalCollections(readLocalCollections().filter((c) => c.id !== id));
+    return;
+  }
+  await invoke<void>("delete_collection", { id });
+}
+
+export async function setGameCollections(
+  gameId: string,
+  collectionIds: string[],
+): Promise<string[]> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === gameId);
+    if (idx >= 0) {
+      games[idx].collectionIds = collectionIds;
+      writeLocalGames(games);
+    }
+    return collectionIds;
+  }
+  return invoke<string[]>("set_game_collections", {
+    input: { gameId, collectionIds },
+  });
 }
 
 export async function minimizeWindow(): Promise<void> {

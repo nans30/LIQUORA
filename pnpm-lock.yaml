@@ -17,9 +17,15 @@ importers:
       '@fontsource/plus-jakarta-sans':
         specifier: ^5.2.5
         version: 5.3.1
+      '@tanstack/react-virtual':
+        specifier: ^3.15.5
+        version: 3.15.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tauri-apps/api':
         specifier: ^2.5.0
         version: 2.13.0
+      '@tauri-apps/plugin-dialog':
+        specifier: ^2.9.0
+        version: 2.9.0
       motion:
         specifier: ^12.12.0
         version: 12.43.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -645,6 +651,15 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
+  '@tanstack/react-virtual@3.15.5':
+    resolution: {integrity: sha512-MA5ddFZ8Ln6A5cx8s/mfqZ9+/4vAk5iS5jXf4JgcjXzzGddENpjcCFKe775VdXI6uEyLiB5u4L9Ot//ELtneIg==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  '@tanstack/virtual-core@3.22.3':
+    resolution: {integrity: sha512-Xi9ArHnCkaOvHJPKZ88Lh+l2qxRVx9ehFQzIR81qx9+apyUDT/4HnxMqf1Q0w5bgSzvqpTVppJ6A6ey2+sODgQ==}
+
   '@tauri-apps/api@2.13.0':
     resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
@@ -723,6 +738,9 @@ packages:
     resolution: {integrity: sha512-vWZwWKQonYVj82KWxLXXfY4v6wao53t+yFaDvwe+widsox7UJ2yJlzM/RKPFRyjNABkg9RTG6m7QprmZuyHk7g==}
     engines: {node: '>= 10'}
     hasBin: true
+
+  '@tauri-apps/plugin-dialog@2.9.0':
+    resolution: {integrity: sha512-2IMHbcnBGurmEEe88uPd3/okUZdL9RgAkQem7N1lNWDnegsnQufHyeu79sIm+A20GeN34jZlxj5KEckAQIWk6w==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -1918,6 +1936,14 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 6.4.6(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)
 
+  '@tanstack/react-virtual@3.15.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@tanstack/virtual-core': 3.22.3
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@tanstack/virtual-core@3.22.3': {}
+
   '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
@@ -1966,6 +1992,10 @@ snapshots:
       '@tauri-apps/cli-win32-arm64-msvc': 2.13.1
       '@tauri-apps/cli-win32-ia32-msvc': 2.13.1
       '@tauri-apps/cli-win32-x64-msvc': 2.13.1
+
+  '@tauri-apps/plugin-dialog@2.9.0':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
 
   '@types/babel__core@7.20.5':
     dependencies:

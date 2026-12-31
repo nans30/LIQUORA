@@ -4,10 +4,15 @@ export interface Dictionary {
   tagline: string;
   nav: {
     coreGroup: string;
+    collectionsGroup: string;
+    utilitiesGroup: string;
     home: string;
+    library: string;
     profile: string;
     designSystem: string;
     settings: string;
+    newCollection: string;
+    noCollections: string;
     collapseSidebar: string;
     expandSidebar: string;
   };
@@ -22,14 +27,85 @@ export interface Dictionary {
   home: {
     heading: string;
     subtitle: string;
+    addGame: string;
+    openLibrary: string;
     refreshStatus: string;
+    featuredLabel: string;
+    quickLaunch: string;
+    viewDetails: string;
+    continuePlaying: string;
+    recentlyPlayed: string;
+    favoriteGames: string;
+    recentlyAdded: string;
+    weeklyPlaytime: string;
+    recentAchievements: string;
     emptyLibraryTitle: string;
     emptyLibraryBody: string;
-    openSettings: string;
-    openDesignSystem: string;
-    dbMetricsTitle: string;
-    librarySnapshotTitle: string;
-    roadmapTitle: string;
+    noRecentAchievements: string;
+    noWeeklySessions: string;
+  };
+  library: {
+    heading: string;
+    addGame: string;
+    searchPlaceholder: string;
+    allGames: string;
+    favorites: string;
+    hidden: string;
+    allPlatforms: string;
+    allGenres: string;
+    allYears: string;
+    allStatuses: string;
+    sortTitle: string;
+    sortLastPlayed: string;
+    sortPlaytime: string;
+    sortAdded: string;
+    sortYear: string;
+    resetFilters: string;
+    emptyTitle: string;
+    emptyBody: string;
+    filteredEmptyTitle: string;
+    filteredEmptyBody: string;
+    gridView: string;
+    listView: string;
+    manageCollections: string;
+  };
+  details: {
+    backToLibrary: string;
+    play: string;
+    editDetails: string;
+    collections: string;
+    favorite: string;
+    unfavorite: string;
+    hide: string;
+    unhide: string;
+    deleteGame: string;
+    description: string;
+    noDescription: string;
+    metadata: string;
+    developer: string;
+    publisher: string;
+    releaseDate: string;
+    genres: string;
+    version: string;
+    size: string;
+    playtime: string;
+    localPlaytime: string;
+    platformPlaytime: string;
+    lastPlayed: string;
+    achievements: string;
+    noAchievements: string;
+    installLocation: string;
+    saveLocation: string;
+    launchArgs: string;
+    openFolder: string;
+    personalNotes: string;
+    saveNotes: string;
+    notesPlaceholder: string;
+    mediaGallery: string;
+    systemRequirements: string;
+    minimumReq: string;
+    recommendedReq: string;
+    noRequirements: string;
   };
   profile: {
     heading: string;
@@ -74,11 +150,16 @@ export interface Dictionary {
 const EN: Dictionary = {
   tagline: "All Your Games. One Flow.",
   nav: {
-    coreGroup: "Workspace",
+    coreGroup: "Hub",
+    collectionsGroup: "Collections",
+    utilitiesGroup: "System",
     home: "Home",
+    library: "Library",
     profile: "INK Passport",
     designSystem: "Design System",
     settings: "Settings",
+    newCollection: "New Collection",
+    noCollections: "No collections yet",
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
   },
@@ -91,18 +172,90 @@ const EN: Dictionary = {
     close: "Close window",
   },
   home: {
-    heading: "Phase 1 Foundation Active",
+    heading: "Your Flow Starts Here",
     subtitle:
-      "Core Rust engine, versioned SQLite database, and LIQUORA design system are running locally with zero external dependencies.",
-    refreshStatus: "Refresh Diagnostics",
-    emptyLibraryTitle: "Your game library is empty",
+      "Add local executables or organize cross-platform titles into LIQUORA. Every metric reflects your real local SQLite database.",
+    addGame: "Add Game",
+    openLibrary: "Open Library",
+    refreshStatus: "Refresh",
+    featuredLabel: "Featured Title",
+    quickLaunch: "Play",
+    viewDetails: "Game Details",
+    continuePlaying: "Continue Playing",
+    recentlyPlayed: "Recently Played",
+    favoriteGames: "Favorite Games",
+    recentlyAdded: "Recently Added",
+    weeklyPlaytime: "Weekly Playtime (Last 7 Days)",
+    recentAchievements: "Recent INK Trophies",
+    emptyLibraryTitle: "No games in your library yet",
     emptyLibraryBody:
-      "LIQUORA never displays fake titles or invented hours. Automated local game detection, manual .exe import, and platform scanners arrive next in Phases 2 to 5.",
-    openSettings: "Configure Preferences",
-    openDesignSystem: "Inspect Design System",
-    dbMetricsTitle: "Engine & SQLite Diagnostics",
-    librarySnapshotTitle: "Live Database Totals",
-    roadmapTitle: "INK Ecosystem Delivery Track",
+      "LIQUORA never fabricates titles or playtime. Add a game manually now, or wait for automated folder and platform scanners in Phases 3 and 5.",
+    noRecentAchievements: "No INK Trophies unlocked yet. Achievement tracking arrives in Phase 7.",
+    noWeeklySessions: "No play sessions recorded in the last 7 days.",
+  },
+  library: {
+    heading: "Library",
+    addGame: "Add Game",
+    searchPlaceholder: "Search title, developer, or genre...",
+    allGames: "All",
+    favorites: "Favorites",
+    hidden: "Hidden",
+    allPlatforms: "All Platforms",
+    allGenres: "All Genres",
+    allYears: "All Years",
+    allStatuses: "All Statuses",
+    sortTitle: "Title",
+    sortLastPlayed: "Last Played",
+    sortPlaytime: "Playtime",
+    sortAdded: "Recently Added",
+    sortYear: "Release Year",
+    resetFilters: "Reset Filters",
+    emptyTitle: "Your library is empty",
+    emptyBody:
+      "Add your first game with its executable, platform, genres, and custom portrait cover to build your unified collection.",
+    filteredEmptyTitle: "No games match these filters",
+    filteredEmptyBody: "Adjust your search query, platform, genre, year, or collection filter.",
+    gridView: "Portrait grid view",
+    listView: "Compact list view",
+    manageCollections: "Collections",
+  },
+  details: {
+    backToLibrary: "Back to Library",
+    play: "Play",
+    editDetails: "Edit Details",
+    collections: "Collections",
+    favorite: "Favorite",
+    unfavorite: "Favorited",
+    hide: "Hide",
+    unhide: "Unhide",
+    deleteGame: "Delete",
+    description: "About This Game",
+    noDescription: "No description added yet. Use Edit Details to write or paste a game summary.",
+    metadata: "Details & Paths",
+    developer: "Developer",
+    publisher: "Publisher",
+    releaseDate: "Release Date",
+    genres: "Genres",
+    version: "Game Version",
+    size: "Install Size",
+    playtime: "Total Playtime",
+    localPlaytime: "Local Tracked",
+    platformPlaytime: "Platform Imported",
+    lastPlayed: "Last Played",
+    achievements: "INK Trophy Progress",
+    noAchievements: "No achievements synced for this title yet.",
+    installLocation: "Installation Directory",
+    saveLocation: "Save Game Location",
+    launchArgs: "Launch Arguments",
+    openFolder: "Open Folder",
+    personalNotes: "Personal Notes",
+    saveNotes: "Save Notes",
+    notesPlaceholder: "Mod load order, build notes, controller mappings, or boss reminders...",
+    mediaGallery: "Artwork, Screenshots & Trailer",
+    systemRequirements: "System Requirements",
+    minimumReq: "Minimum",
+    recommendedReq: "Recommended",
+    noRequirements: "No system requirements recorded yet. Add them in Edit Details.",
   },
   profile: {
     heading: "INK Passport",
@@ -126,7 +279,7 @@ const EN: Dictionary = {
     achievementSoundLabel: "Achievement Unlock Sound",
     achievementSoundDesc: "Play a crisp synthesized chime when an INK Trophy unlocks.",
     backgroundTrackingLabel: "Background Playtime Tracking",
-    backgroundTrackingDesc: "Prepare background process monitoring for games launched outside LIQUORA (Phase 4).",
+    backgroundTrackingDesc: "Store background tracking preference for games launched outside LIQUORA (Phase 4).",
     autoStartLabel: "Start with Windows",
     autoStartDesc: "Store preference for automatic launch at Windows sign-in (wired to OS startup in Phase 10).",
     portableModeLabel: "Portable Data Mode",
@@ -147,11 +300,16 @@ const EN: Dictionary = {
 const ID: Dictionary = {
   tagline: "All Your Games. One Flow.",
   nav: {
-    coreGroup: "Ruang Kerja",
+    coreGroup: "Utama",
+    collectionsGroup: "Koleksi",
+    utilitiesGroup: "Sistem",
     home: "Beranda",
+    library: "Perpustakaan",
     profile: "INK Passport",
     designSystem: "Sistem Desain",
     settings: "Pengaturan",
+    newCollection: "Koleksi Baru",
+    noCollections: "Belum ada koleksi",
     collapseSidebar: "Perkecil sidebar",
     expandSidebar: "Perluas sidebar",
   },
@@ -164,18 +322,90 @@ const ID: Dictionary = {
     close: "Tutup aplikasi",
   },
   home: {
-    heading: "Fondasi Phase 1 Aktif",
+    heading: "Mulai Alur Bermainmu",
     subtitle:
-      "Mesin inti Rust, database SQLite termigrasi, dan sistem desain LIQUORA berjalan penuh secara lokal tanpa ketergantungan eksternal.",
-    refreshStatus: "Muat Ulang Diagnostik",
-    emptyLibraryTitle: "Koleksi game masih kosong",
+      "Tambahkan file .exe lokal atau rapikan koleksi lintas platform di LIQUORA. Semua angka berasal langsung dari SQLite lokal.",
+    addGame: "Tambah Game",
+    openLibrary: "Buka Library",
+    refreshStatus: "Muat Ulang",
+    featuredLabel: "Game Unggulan",
+    quickLaunch: "Mainkan",
+    viewDetails: "Detail Game",
+    continuePlaying: "Lanjut Bermain",
+    recentlyPlayed: "Baru Dimainkan",
+    favoriteGames: "Game Favorit",
+    recentlyAdded: "Baru Ditambahkan",
+    weeklyPlaytime: "Playtime Mingguan (7 Hari Terakhir)",
+    recentAchievements: "INK Trophy Terbaru",
+    emptyLibraryTitle: "Belum ada game di perpustakaan",
     emptyLibraryBody:
-      "LIQUORA tidak pernah menampilkan judul game palsu atau statistik buatan. Deteksi game lokal, impor .exe manual, dan pemindai platform hadir di Phase 2 sampai 5.",
-    openSettings: "Atur Preferensi",
-    openDesignSystem: "Buka Sistem Desain",
-    dbMetricsTitle: "Diagnostik Mesin & SQLite",
-    librarySnapshotTitle: "Total Database Langsung",
-    roadmapTitle: "Jalur Pengembangan Ekosistem INK",
+      "LIQUORA tidak pernah menampilkan judul atau jam bermain palsu. Tambahkan game secara manual sekarang, atau gunakan pemindai otomatis di Phase 3 dan 5.",
+    noRecentAchievements: "Belum ada INK Trophy yang terbuka. Pelacakan achievement hadir di Phase 7.",
+    noWeeklySessions: "Belum ada sesi bermain tercatat dalam 7 hari terakhir.",
+  },
+  library: {
+    heading: "Perpustakaan Game",
+    addGame: "Tambah Game",
+    searchPlaceholder: "Cari judul, developer, atau genre...",
+    allGames: "Semua",
+    favorites: "Favorit",
+    hidden: "Tersembunyi",
+    allPlatforms: "Semua Platform",
+    allGenres: "Semua Genre",
+    allYears: "Semua Tahun",
+    allStatuses: "Semua Status",
+    sortTitle: "Judul",
+    sortLastPlayed: "Terakhir Dimainkan",
+    sortPlaytime: "Playtime",
+    sortAdded: "Baru Ditambahkan",
+    sortYear: "Tahun Rilis",
+    resetFilters: "Reset Filter",
+    emptyTitle: "Perpustakaan masih kosong",
+    emptyBody:
+      "Tambahkan game pertamamu lengkap dengan file .exe, platform, genre, dan sampul portrait kustom.",
+    filteredEmptyTitle: "Tidak ada game yang cocok",
+    filteredEmptyBody: "Ubah kata kunci pencarian atau filter platform, genre, tahun, dan koleksi.",
+    gridView: "Tampilan grid portrait",
+    listView: "Tampilan daftar ringkas",
+    manageCollections: "Koleksi",
+  },
+  details: {
+    backToLibrary: "Kembali ke Library",
+    play: "Mainkan",
+    editDetails: "Edit Detail",
+    collections: "Koleksi",
+    favorite: "Favorit",
+    unfavorite: "Difavoritkan",
+    hide: "Sembunyikan",
+    unhide: "Tampilkan",
+    deleteGame: "Hapus",
+    description: "Tentang Game Ini",
+    noDescription: "Belum ada deskripsi. Gunakan Edit Detail untuk menambahkan ringkasan game.",
+    metadata: "Detail & Lokasi",
+    developer: "Developer",
+    publisher: "Publisher",
+    releaseDate: "Tanggal Rilis",
+    genres: "Genre",
+    version: "Versi Game",
+    size: "Ukuran Instalasi",
+    playtime: "Total Playtime",
+    localPlaytime: "Lokal LIQUORA",
+    platformPlaytime: "Impor Platform",
+    lastPlayed: "Terakhir Dimainkan",
+    achievements: "Progres INK Trophy",
+    noAchievements: "Belum ada achievement tersinkron untuk game ini.",
+    installLocation: "Direktori Instalasi",
+    saveLocation: "Lokasi Save Game",
+    launchArgs: "Argumen Peluncuran",
+    openFolder: "Buka Folder",
+    personalNotes: "Catatan Pribadi",
+    saveNotes: "Simpan Catatan",
+    notesPlaceholder: "Daftar mod, catatan build, mapping controller, atau pengingat progres...",
+    mediaGallery: "Artwork, Screenshot & Trailer",
+    systemRequirements: "Spesifikasi Sistem",
+    minimumReq: "Minimum",
+    recommendedReq: "Rekomendasi",
+    noRequirements: "Belum ada data spesifikasi sistem. Tambahkan melalui Edit Detail.",
   },
   profile: {
     heading: "INK Passport",

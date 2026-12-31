@@ -32,5 +32,14 @@ export default defineConfig({
     target: process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari15",
     minify: !process.env.TAURI_ENV_DEBUG ? "esbuild" : false,
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "zustand"],
+          "vendor-motion": ["motion"],
+          "vendor-virtual": ["@tanstack/react-virtual"],
+        },
+      },
+    },
   },
 });

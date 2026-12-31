@@ -5,6 +5,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 2: Sidebar, Home, Library, and Game Details (2026-12-31)
+
+#### Added
+- Expanded Rust SQLite query layer (`db::queries::games`, `db::queries::collections`) and IPC commands (`get_home_feed`, `list_games`, `get_library_filters`, `get_game_detail`, `create_game`, `update_game`, `update_game_notes`, `toggle_game_favorite`, `toggle_game_hidden`, `delete_game`, `upsert_game_media`, `delete_game_media`, `launch_game`, `open_path_in_explorer`, and full collections CRUD).
+- Tauri v2 `protocol-asset` support and `tauri-plugin-dialog` native file/folder pickers for executables, directories, custom covers, banners, logos, and screenshots.
+- Dynamic ambient backdrop reacting to the active or hovered game's banner/cover with WCAG AA contrast scrim.
+- Upgraded collapsible Sidebar with Library navigation and live SQLite custom Collections rail.
+- Full Home page: Featured Game Banner, Continue Playing, Favorite Games, Recently Added, Recently Played, 7-day Weekly Playtime chart, Recent INK Trophies, and Quick Launch.
+- Virtualized Library view (`@tanstack/react-virtual`) supporting portrait Grid and compact List views, multi-axis filters (platform, genre, release year, status, favorites, hidden, collection), sorting, custom right-click ContextMenu, duplicate detection, and Add Game / Collections modals.
+- Dedicated Game Details page displaying hero banner & logo, Play button, description, developer/publisher, release date, genres, media gallery (artwork, screenshots, trailers), Minimum/Recommended system requirements, playtime breakdown, last played, INK Trophy progress, installation & save directory Explorer openers, size, version, launch arguments, and persisted personal notes.
+
 ### Phase 1: Project Setup, Database, and Design System (2026-12-31)
 
 #### Added

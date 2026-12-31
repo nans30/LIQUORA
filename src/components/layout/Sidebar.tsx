@@ -1,21 +1,28 @@
 import type { ReactNode } from "react";
 import {
+  CollectionIcon,
   DesignSystemIcon,
   HomeIcon,
   InkoEyeMark,
+  LibraryIcon,
   PassportIcon,
+  PlusIcon,
   SettingsIcon,
   SidebarToggleIcon,
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
-import type { NavSection, UserProfile } from "@/types/ipc";
+import type { CollectionSummary, NavSection, UserProfile } from "@/types/ipc";
 
 interface SidebarProps {
   dict: Dictionary;
   activeSection: NavSection;
+  activeCollectionId: string | null;
   collapsed: boolean;
   profile: UserProfile;
+  collections: CollectionSummary[];
   onSelectSection: (section: NavSection) => void;
+  onSelectCollection: (collectionId: string) => void;
+  onCreateCollection: () => void;
   onToggleCollapse: () => void;
 }
 
@@ -28,14 +35,22 @@ interface NavItemDef {
 export function Sidebar({
   dict,
   activeSection,
+  activeCollectionId,
   collapsed,
   profile,
+  collections,
   onSelectSection,
+  onSelectCollection,
+  onCreateCollection,
   onToggleCollapse,
 }: SidebarProps) {
-  const navItems: NavItemDef[] = [
+  const mainItems: NavItemDef[] = [
     { id: "home", label: dict.nav.home, icon: <HomeIcon className="w-4 h-4 shrink-0" /> },
+    { id: "library", label: dict.nav.library, icon: <LibraryIcon className="w-4 h-4 shrink-0" /> },
     { id: "profile", label: dict.nav.profile, icon: <PassportIcon className="w-4 h-4 shrink-0" /> },
+  ];
+
+  const utilityItems: NavItemDef[] = [
     {
       id: "design-system",
       label: dict.nav.designSystem,
@@ -46,14 +61,49 @@ export function Sidebar({
 
   const initials = profile.username.slice(0, 2).toUpperCase();
 
+  const renderNavButton = (item: NavItemDef) => {
+    const isLibraryActive =
+      item.id === "library" &&
+      (activeSection === "library" || activeSection === "game-details") &&
+      !activeCollectionId;
+    const active = item.id === "library" ? isLibraryActive : activeSection === item.id;
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        aria-current={active ? "page" : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        title={collapsed ? item.label : undefined}
+        onClick={() => onSelectSection(item.id)}
+        className={`relative w-full h-11 rounded-[6px] flex items-center gap-3 transition-colors duration-150 ${
+          collapsed ? "justify-center px-0" : "px-3"
+        } ${
+          active
+            ? "bg-[#1A1A20] text-[#F5F5F5] font-semibold border border-white/10"
+            : "text-[#92929D] hover:text-[#F5F5F5] hover:bg-white/[0.04] border border-transparent"
+        }`}
+      >
+        {active ? (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-[2px] bg-[#00E5FF]"
+          />
+        ) : null}
+        <span className={active ? "text-[#00E5FF]" : ""}>{item.icon}</span>
+        {!collapsed ? <span className="text-sm truncate">{item.label}</span> : null}
+      </button>
+    );
+  };
+
   return (
     <aside
       aria-label="Primary navigation"
-      className={`shrink-0 h-full bg-[#121216] border-r border-white/[0.07] flex flex-col justify-between transition-[width] duration-200 ease-out ${
-        collapsed ? "w-[68px]" : "w-[224px]"
+      className={`relative z-20 shrink-0 h-full bg-[#121216]/95 border-r border-white/[0.07] flex flex-col justify-between transition-[width] duration-200 ease-out ${
+        collapsed ? "w-[68px]" : "w-[232px]"
       }`}
     >
-      <div className="p-3 space-y-5">
+      <div className="p-3 space-y-5 overflow-y-auto flex-1 min-h-0">
         <div
           className={`flex items-center ${
             collapsed ? "justify-center" : "justify-between px-1.5"
@@ -80,37 +130,70 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="space-y-1">
-          {navItems.map((item) => {
-            const active = activeSection === item.id;
-            return (
+        <nav className="space-y-1">{mainItems.map(renderNavButton)}</nav>
+
+        {!collapsed ? (
+          <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+            <div className="px-2 flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#92929D]">
+                {dict.nav.collectionsGroup}
+              </span>
               <button
-                key={item.id}
                 type="button"
-                aria-current={active ? "page" : undefined}
-                aria-label={collapsed ? item.label : undefined}
-                title={collapsed ? item.label : undefined}
-                onClick={() => onSelectSection(item.id)}
-                className={`relative w-full h-11 rounded-[6px] flex items-center gap-3 transition-colors duration-150 ${
-                  collapsed ? "justify-center px-0" : "px-3"
-                } ${
-                  active
-                    ? "bg-[#1A1A20] text-[#F5F5F5] font-semibold border border-white/10"
-                    : "text-[#92929D] hover:text-[#F5F5F5] hover:bg-white/[0.04] border border-transparent"
-                }`}
+                aria-label={dict.nav.newCollection}
+                title={dict.nav.newCollection}
+                onClick={onCreateCollection}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[#92929D] hover:text-[#00E5FF] hover:bg-white/[0.06] transition-colors"
               >
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-[2px] bg-[#00E5FF]"
-                  />
-                ) : null}
-                <span className={active ? "text-[#00E5FF]" : ""}>{item.icon}</span>
-                {!collapsed ? <span className="text-sm truncate">{item.label}</span> : null}
+                <PlusIcon className="w-3.5 h-3.5" />
               </button>
-            );
-          })}
-        </nav>
+            </div>
+
+            {collections.length === 0 ? (
+              <p className="px-2.5 py-1.5 text-xs text-[#92929D]/75">
+                {dict.nav.noCollections}
+              </p>
+            ) : (
+              <div className="space-y-0.5">
+                {collections.map((col) => {
+                  const isActive =
+                    activeSection === "library" && activeCollectionId === col.id;
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      onClick={() => onSelectCollection(col.id)}
+                      className={`relative w-full h-9 px-2.5 rounded-[6px] flex items-center justify-between gap-2 text-xs transition-colors ${
+                        isActive
+                          ? "bg-[#1A1A20] text-[#F5F5F5] font-semibold border border-white/10"
+                          : "text-[#92929D] hover:text-[#F5F5F5] hover:bg-white/[0.04] border border-transparent"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <CollectionIcon
+                          className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#00E5FF]" : ""}`}
+                        />
+                        <span className="truncate">{col.name}</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
+                        {col.gameCount}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <div className="space-y-1 pt-2 border-t border-white/[0.06]">
+          {!collapsed ? (
+            <p className="px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-[#92929D]">
+              {dict.nav.utilitiesGroup}
+            </p>
+          ) : null}
+          {utilityItems.map(renderNavButton)}
+        </div>
       </div>
 
       <div className="p-3 border-t border-white/[0.07]">

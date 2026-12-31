@@ -16,13 +16,13 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Verify `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `pnpm lint`, `pnpm build`, `pnpm tauri build`
 
 ### Phase 2: Sidebar, Home, Library, Game Details
-- [ ] Full Home page (Featured Banner, Continue Playing, Recently Played, Favorites, Recently Added, Weekly Playtime, Recent Achievements, Quick Launch)
-- [ ] Full Library page with virtualized portrait Grid view & List view (10,000+ game ready)
-- [ ] Filters (platform, genre, year, status), sorting (playtime, last played, title), Favorites & Hidden games
-- [ ] Custom Collections CRUD and assignment
-- [ ] Dedicated Game Details view (banner, logo, Play, metadata, media, system requirements, playtime, achievements, install dir, size, launch args, personal notes, save location, version)
-- [ ] Dynamic ambient backdrop reacting to selected game artwork
-- [ ] Custom context menu on game cards (Play, Favorite, Collection, Details, Edit Artwork, Hide, Open Folder)
+- [x] Full Home page (Featured Banner, Continue Playing, Recently Played, Favorites, Recently Added, Weekly Playtime, Recent Achievements, Quick Launch)
+- [x] Full Library page with virtualized portrait Grid view & List view (10,000+ game ready)
+- [x] Filters (platform, genre, year, status), sorting (playtime, last played, title), Favorites & Hidden games
+- [x] Custom Collections CRUD and assignment
+- [x] Dedicated Game Details view (banner, logo, Play, metadata, media, system requirements, playtime, achievements, install dir, size, launch args, personal notes, save location, version)
+- [x] Dynamic ambient backdrop reacting to selected game artwork
+- [x] Custom context menu on game cards (Play, Favorite, Collection, Details, Edit Artwork, Hide, Delete)
 
 ### Phase 3: Local Game Detection & Game Launching
 - [ ] Manual `.exe` import & drag-and-drop onto Library

@@ -15,7 +15,33 @@ export type RarityTier =
   | "inko"
   | "unknown";
 
-export type NavSection = "home" | "profile" | "design-system" | "settings";
+export type GamePlatform =
+  | "steam"
+  | "epic"
+  | "gog"
+  | "ubisoft"
+  | "ea"
+  | "xbox"
+  | "local"
+  | "non_steam"
+  | "emulator";
+
+export type GameStatus = "installed" | "missing" | "uninstalled";
+
+export type LibrarySortField =
+  | "title"
+  | "last_played"
+  | "playtime"
+  | "added"
+  | "release_year";
+
+export type NavSection =
+  | "home"
+  | "library"
+  | "game-details"
+  | "profile"
+  | "design-system"
+  | "settings";
 
 export interface SystemHealth {
   appVersion: string;
@@ -76,6 +102,210 @@ export interface AppBootstrap {
   settings: AppSettings;
   profile: UserProfile;
   summary: LibrarySummary;
+}
+
+export interface GameCardItem {
+  id: string;
+  title: string;
+  platform: GamePlatform;
+  platformAppId: string | null;
+  status: GameStatus;
+  releaseYear: number | null;
+  genres: string[];
+  developer: string | null;
+  localPlaytimeSeconds: number;
+  platformPlaytimeSeconds: number;
+  totalPlaytimeSeconds: number;
+  lastPlayedAt: string | null;
+  isFavorite: boolean;
+  isHidden: boolean;
+  addedAt: string;
+  coverPath: string | null;
+  bannerPath: string | null;
+  logoPath: string | null;
+  executablePath: string | null;
+  installDir: string | null;
+  collectionIds: string[];
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+}
+
+export interface GameMediaItem {
+  id: string;
+  gameId: string;
+  kind: "cover" | "banner" | "logo" | "screenshot" | "trailer" | "icon";
+  source: string;
+  filePath: string | null;
+  remoteUrl: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface RequirementSpec {
+  os?: string | null;
+  processor?: string | null;
+  memory?: string | null;
+  graphics?: string | null;
+  storage?: string | null;
+}
+
+export interface SystemRequirements {
+  minimum?: RequirementSpec | null;
+  recommended?: RequirementSpec | null;
+}
+
+export interface GameDetail {
+  id: string;
+  title: string;
+  platform: GamePlatform;
+  platformAppId: string | null;
+  executablePath: string | null;
+  installDir: string | null;
+  launchArgs: string | null;
+  workingDir: string | null;
+  status: GameStatus;
+  description: string | null;
+  developer: string | null;
+  publisher: string | null;
+  releaseDate: string | null;
+  releaseYear: number | null;
+  genres: string[];
+  systemRequirements: SystemRequirements | null;
+  gameSizeBytes: number;
+  gameVersion: string | null;
+  saveGameDir: string | null;
+  personalNotes: string;
+  localPlaytimeSeconds: number;
+  platformPlaytimeSeconds: number;
+  totalPlaytimeSeconds: number;
+  lastPlayedAt: string | null;
+  isFavorite: boolean;
+  isHidden: boolean;
+  addedAt: string;
+  updatedAt: string;
+  coverPath: string | null;
+  bannerPath: string | null;
+  logoPath: string | null;
+  media: GameMediaItem[];
+  collectionIds: string[];
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+}
+
+export interface LibraryQueryInput {
+  search?: string;
+  platform?: string;
+  genre?: string;
+  year?: number | null;
+  status?: string;
+  favoritesOnly?: boolean;
+  hiddenOnly?: boolean;
+  collectionId?: string | null;
+  sortBy?: LibrarySortField;
+  sortDir?: "asc" | "desc";
+}
+
+export interface LibraryFilterOptions {
+  platforms: GamePlatform[];
+  genres: string[];
+  years: number[];
+  statuses: GameStatus[];
+}
+
+export interface NewGameInput {
+  title: string;
+  platform: GamePlatform;
+  platformAppId?: string | null;
+  executablePath?: string | null;
+  installDir?: string | null;
+  launchArgs?: string | null;
+  description?: string | null;
+  developer?: string | null;
+  publisher?: string | null;
+  releaseDate?: string | null;
+  releaseYear?: number | null;
+  genres?: string[];
+  gameVersion?: string | null;
+  saveGameDir?: string | null;
+  coverPath?: string | null;
+  bannerPath?: string | null;
+  logoPath?: string | null;
+}
+
+export interface UpdateGameInput {
+  id: string;
+  title: string;
+  platform: GamePlatform;
+  platformAppId: string | null;
+  executablePath: string | null;
+  installDir: string | null;
+  launchArgs: string | null;
+  workingDir: string | null;
+  status: GameStatus;
+  description: string | null;
+  developer: string | null;
+  publisher: string | null;
+  releaseDate: string | null;
+  releaseYear: number | null;
+  genres: string[];
+  systemRequirements: SystemRequirements | null;
+  gameSizeBytes: number | null;
+  gameVersion: string | null;
+  saveGameDir: string | null;
+  personalNotes: string | null;
+}
+
+export interface UpsertMediaInput {
+  gameId: string;
+  kind: "cover" | "banner" | "logo" | "screenshot" | "trailer" | "icon";
+  filePath?: string | null;
+  remoteUrl?: string | null;
+  isPrimary: boolean;
+}
+
+export interface LaunchResult {
+  gameId: string;
+  launched: boolean;
+  processId: number | null;
+  message: string;
+}
+
+export interface CollectionSummary {
+  id: string;
+  name: string;
+  description: string;
+  accentColor: string | null;
+  gameCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DailyPlaytimePoint {
+  date: string;
+  dayLabel: string;
+  seconds: number;
+}
+
+export interface RecentAchievementItem {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  name: string;
+  description: string;
+  rarityTier: RarityTier;
+  xpValue: number;
+  unlockedAt: string;
+}
+
+export interface HomeFeed {
+  featured: GameCardItem | null;
+  continuePlaying: GameCardItem[];
+  recentlyPlayed: GameCardItem[];
+  favoriteGames: GameCardItem[];
+  recentlyAdded: GameCardItem[];
+  weeklyPlaytime: DailyPlaytimePoint[];
+  weeklyTotalSeconds: number;
+  recentAchievements: RecentAchievementItem[];
 }
 
 export interface AppErrorPayload {

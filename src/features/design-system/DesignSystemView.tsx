@@ -64,7 +64,7 @@ export function DesignSystemView({
     );
   };
 
-  const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     setMenuState({ open: true, x: event.clientX, y: event.clientY });
   };

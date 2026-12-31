@@ -1,4 +1,4 @@
-import type { RarityTier } from "@/types/ipc";
+import type { GamePlatform, GameStatus, RarityTier } from "@/types/ipc";
 
 export interface RaritySpec {
   tier: RarityTier;
@@ -8,6 +8,36 @@ export interface RaritySpec {
   color: string;
   surfaceClass: string;
 }
+
+export const PLATFORM_LABELS: Record<GamePlatform, string> = {
+  steam: "Steam",
+  epic: "Epic Games",
+  gog: "GOG",
+  ubisoft: "Ubisoft Connect",
+  ea: "EA App",
+  xbox: "Xbox Game Pass",
+  local: "Local",
+  non_steam: "Non-Steam",
+  emulator: "Emulator",
+};
+
+export const ALL_PLATFORMS: GamePlatform[] = [
+  "steam",
+  "epic",
+  "gog",
+  "ubisoft",
+  "ea",
+  "xbox",
+  "local",
+  "non_steam",
+  "emulator",
+];
+
+export const STATUS_LABELS: Record<GameStatus, string> = {
+  installed: "Installed",
+  missing: "Missing",
+  uninstalled: "Uninstalled",
+};
 
 export const RARITY_SPECS: Record<RarityTier, RaritySpec> = {
   bronze: {
@@ -70,7 +100,7 @@ export const RARITY_SPECS: Record<RarityTier, RaritySpec> = {
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
+  const units = ["B", "KB", "MB", "GB", "TB"];
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const value = bytes / Math.pow(1024, index);
   return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
@@ -83,6 +113,17 @@ export function formatPlaytime(seconds: number): string {
   if (hours === 0) return `${minutes}m`;
   if (minutes === 0) return `${hours}h`;
   return `${hours}h ${minutes}m`;
+}
+
+export function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return "Never";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export function extractErrorMessage(err: unknown): string {

@@ -1,16 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { DynamicBackdrop } from "@/components/layout/DynamicBackdrop";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { ToastViewport } from "@/components/ui/AchievementToast";
 import { ErrorState, LoadingState } from "@/components/ui/StateView";
 import { DesignSystemView } from "@/features/design-system/DesignSystemView";
+import { GameDetailsView } from "@/features/game-details/GameDetailsView";
 import { HomeView } from "@/features/home/HomeView";
+import { AddGameModal } from "@/features/library/AddGameModal";
+import {
+  AssignCollectionsModal,
+  CreateCollectionModal,
+} from "@/features/library/CollectionsModal";
+import { LibraryView } from "@/features/library/LibraryView";
 import { ProfileView } from "@/features/profile/ProfileView";
 import { SettingsView } from "@/features/settings/SettingsView";
+import { extractErrorMessage } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { toggleFullscreenWindow } from "@/lib/ipc";
 import { useAppStore } from "@/stores/appStore";
+import { useLibraryStore } from "@/stores/libraryStore";
+import { useToastStore } from "@/stores/toastStore";
+import type { GameCardItem, GameDetail, NavSection } from "@/types/ipc";
 
 export function App() {
   const bootstrap = useAppStore((s) => s.bootstrap);
@@ -26,9 +38,62 @@ export function App() {
   const setSetting = useAppStore((s) => s.setSetting);
   const saveProfile = useAppStore((s) => s.saveProfile);
 
+  const homeFeed = useLibraryStore((s) => s.homeFeed);
+  const homeLoading = useLibraryStore((s) => s.homeLoading);
+  const homeError = useLibraryStore((s) => s.homeError);
+  const games = useLibraryStore((s) => s.games);
+  const gamesLoading = useLibraryStore((s) => s.gamesLoading);
+  const gamesError = useLibraryStore((s) => s.gamesError);
+  const filterOptions = useLibraryStore((s) => s.filterOptions);
+  const collections = useLibraryStore((s) => s.collections);
+  const query = useLibraryStore((s) => s.query);
+  const viewMode = useLibraryStore((s) => s.viewMode);
+  const selectedGameDetail = useLibraryStore((s) => s.selectedGameDetail);
+  const detailLoading = useLibraryStore((s) => s.detailLoading);
+  const detailError = useLibraryStore((s) => s.detailError);
+  const ambientBackdropSrc = useLibraryStore((s) => s.ambientBackdropSrc);
+
+  const loadHome = useLibraryStore((s) => s.loadHome);
+  const loadLibrary = useLibraryStore((s) => s.loadLibrary);
+  const loadCollections = useLibraryStore((s) => s.loadCollections);
+  const setQuery = useLibraryStore((s) => s.setQuery);
+  const resetFilters = useLibraryStore((s) => s.resetFilters);
+  const setViewMode = useLibraryStore((s) => s.setViewMode);
+  const setAmbientBackdrop = useLibraryStore((s) => s.setAmbientBackdrop);
+  const openGameDetail = useLibraryStore((s) => s.openGameDetail);
+  const addGame = useLibraryStore((s) => s.addGame);
+  const saveGameDetail = useLibraryStore((s) => s.saveGameDetail);
+  const saveGameNotes = useLibraryStore((s) => s.saveGameNotes);
+  const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
+  const toggleHidden = useLibraryStore((s) => s.toggleHidden);
+  const removeGame = useLibraryStore((s) => s.removeGame);
+  const addGameMedia = useLibraryStore((s) => s.addGameMedia);
+  const removeGameMedia = useLibraryStore((s) => s.removeGameMedia);
+  const launchGameById = useLibraryStore((s) => s.launchGameById);
+  const addCollection = useLibraryStore((s) => s.addCollection);
+  const removeCollection = useLibraryStore((s) => s.removeCollection);
+  const assignGameCollections = useLibraryStore((s) => s.assignGameCollections);
+
+  const pushToast = useToastStore((s) => s.pushToast);
+
+  const [addGameOpen, setAddGameOpen] = useState(false);
+  const [createCollectionOpen, setCreateCollectionOpen] = useState(false);
+  const [assignModalTarget, setAssignModalTarget] = useState<{
+    id: string;
+    title: string;
+    collectionIds: string[];
+  } | null>(null);
+
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  const bootstrapped = Boolean(bootstrap);
+
+  useEffect(() => {
+    if (!bootstrapped) return;
+    void Promise.all([loadHome(), loadLibrary(), loadCollections()]);
+  }, [bootstrapped, loadHome, loadLibrary, loadCollections]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -42,39 +107,83 @@ export function App() {
         event.preventDefault();
         void toggleFullscreenWindow();
       }
+      if (event.altKey && event.key === "ArrowLeft" && activeSection === "game-details") {
+        event.preventDefault();
+        setActiveSection("library");
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [bootstrap, setSetting]);
+  }, [bootstrap, setSetting, activeSection, setActiveSection]);
+
+  const handleSelectSection = (section: NavSection) => {
+    if (section === "library") {
+      void setQuery({ collectionId: null });
+    }
+    setActiveSection(section);
+  };
+
+  const handleSelectCollection = (collectionId: string) => {
+    void setQuery({ collectionId, hiddenOnly: false });
+    setActiveSection("library");
+  };
+
+  const handleOpenGame = (id: string) => {
+    void openGameDetail(id);
+    setActiveSection("game-details");
+  };
+
+  const handleLaunchGame = async (game: GameCardItem | GameDetail) => {
+    try {
+      const res = await launchGameById(game.id);
+      pushToast({
+        kind: "success",
+        title: res.message,
+        description: res.processId ? `PID ${res.processId}` : undefined,
+      });
+    } catch (err) {
+      pushToast({
+        kind: "error",
+        title: `Cannot launch ${game.title}`,
+        description: extractErrorMessage(err),
+      });
+    }
+  };
 
   const language = bootstrap?.settings.language ?? "en";
   const dict = getDictionary(language);
   const reducedMotion = bootstrap?.settings.reducedMotion ?? false;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#0A0A0C] text-[#F5F5F5] liquora-grain overflow-hidden">
+    <div className="relative h-screen w-screen flex flex-col bg-[#0A0A0C] text-[#F5F5F5] liquora-grain overflow-hidden">
+      <DynamicBackdrop imagePath={ambientBackdropSrc} />
+
       <TitleBar
         dict={dict}
         journalMode={bootstrap?.health.journalMode ?? ""}
         schemaVersion={bootstrap?.health.schemaVersion ?? 1}
       />
 
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
         {bootstrap ? (
           <Sidebar
             dict={dict}
             activeSection={activeSection}
+            activeCollectionId={query.collectionId ?? null}
             collapsed={bootstrap.settings.sidebarCollapsed}
             profile={bootstrap.profile}
-            onSelectSection={setActiveSection}
+            collections={collections}
+            onSelectSection={handleSelectSection}
+            onSelectCollection={handleSelectCollection}
+            onCreateCollection={() => setCreateCollectionOpen(true)}
             onToggleCollapse={() =>
               void setSetting("sidebarCollapsed", !bootstrap.settings.sidebarCollapsed)
             }
           />
         ) : null}
 
-        <main className="flex-1 min-w-0 overflow-y-auto px-6 py-7 lg:px-10 lg:py-8">
-          <div className="max-w-6xl mx-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto px-6 py-6 lg:px-9 lg:py-7">
+          <div className="max-w-7xl mx-auto">
             {loading ? (
               <LoadingState label="Initializing LIQUORA core and SQLite engine..." />
             ) : error || !bootstrap ? (
@@ -87,7 +196,11 @@ export function App() {
             ) : (
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={activeSection}
+                  key={
+                    activeSection === "game-details"
+                      ? `details-${selectedGameDetail?.id ?? "loading"}`
+                      : activeSection
+                  }
                   initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
@@ -97,10 +210,121 @@ export function App() {
                     <HomeView
                       dict={dict}
                       health={bootstrap.health}
-                      summary={bootstrap.summary}
+                      feed={homeFeed}
+                      loading={homeLoading}
+                      error={homeError}
                       refreshing={refreshingHealth}
-                      onRefreshHealth={() => void refreshHealth()}
-                      onNavigate={setActiveSection}
+                      onRefresh={() => {
+                        void refreshHealth();
+                        void loadHome();
+                      }}
+                      onNavigate={handleSelectSection}
+                      onOpenAddGame={() => setAddGameOpen(true)}
+                      onOpenGame={handleOpenGame}
+                      onQuickLaunch={(g) => void handleLaunchGame(g)}
+                      onHoverGame={(g) =>
+                        setAmbientBackdrop(g.bannerPath ?? g.coverPath ?? null)
+                      }
+                    />
+                  ) : activeSection === "library" ? (
+                    <LibraryView
+                      dict={dict}
+                      games={games}
+                      loading={gamesLoading}
+                      error={gamesError}
+                      query={query}
+                      filterOptions={filterOptions}
+                      collections={collections}
+                      viewMode={viewMode}
+                      onChangeQuery={(patch) => void setQuery(patch)}
+                      onResetFilters={() => void resetFilters()}
+                      onChangeViewMode={setViewMode}
+                      onOpenAddGame={() => setAddGameOpen(true)}
+                      onOpenGame={handleOpenGame}
+                      onQuickLaunch={(g) => void handleLaunchGame(g)}
+                      onToggleFavorite={(g) => {
+                        void toggleFavorite(g.id).then((fav) =>
+                          pushToast({
+                            kind: "info",
+                            title: fav ? `Favorited ${g.title}` : `Removed ${g.title} from favorites`,
+                          }),
+                        );
+                      }}
+                      onToggleHidden={(g) => {
+                        void toggleHidden(g.id).then((hidden) =>
+                          pushToast({
+                            kind: "info",
+                            title: hidden ? `Hid ${g.title}` : `Restored ${g.title}`,
+                          }),
+                        );
+                      }}
+                      onDeleteGame={async (id) => {
+                        await removeGame(id);
+                        pushToast({ kind: "info", title: "Game removed from library" });
+                      }}
+                      onOpenAssignCollections={(g) =>
+                        setAssignModalTarget({
+                          id: g.id,
+                          title: g.title,
+                          collectionIds: g.collectionIds,
+                        })
+                      }
+                      onDeleteCollection={async (id) => {
+                        await removeCollection(id);
+                        pushToast({ kind: "info", title: "Collection deleted" });
+                      }}
+                      onHoverGame={(g) =>
+                        setAmbientBackdrop(g.bannerPath ?? g.coverPath ?? null)
+                      }
+                      onRetry={() => void loadLibrary()}
+                    />
+                  ) : activeSection === "game-details" ? (
+                    <GameDetailsView
+                      dict={dict}
+                      game={selectedGameDetail}
+                      collections={collections}
+                      loading={detailLoading}
+                      error={detailError}
+                      onBack={() => setActiveSection("library")}
+                      onLaunch={(g) => void handleLaunchGame(g)}
+                      onToggleFavorite={async (id) => {
+                        const fav = await toggleFavorite(id);
+                        pushToast({
+                          kind: "info",
+                          title: fav ? "Added to Favorites" : "Removed from Favorites",
+                        });
+                      }}
+                      onToggleHidden={async (id) => {
+                        const hidden = await toggleHidden(id);
+                        pushToast({
+                          kind: "info",
+                          title: hidden ? "Game hidden from main library" : "Game visible in library",
+                        });
+                      }}
+                      onSaveGame={async (input) => {
+                        await saveGameDetail(input);
+                        pushToast({ kind: "success", title: "Game details updated" });
+                      }}
+                      onSaveNotes={async (id, notes) => {
+                        await saveGameNotes(id, notes);
+                      }}
+                      onDeleteGame={async (id) => {
+                        await removeGame(id);
+                        pushToast({ kind: "info", title: "Game removed from library" });
+                      }}
+                      onAddMedia={addGameMedia}
+                      onDeleteMedia={removeGameMedia}
+                      onOpenCollections={() => {
+                        if (!selectedGameDetail) return;
+                        setAssignModalTarget({
+                          id: selectedGameDetail.id,
+                          title: selectedGameDetail.title,
+                          collectionIds: selectedGameDetail.collectionIds,
+                        });
+                      }}
+                      onRetry={() => {
+                        if (selectedGameDetail?.id) void openGameDetail(selectedGameDetail.id);
+                      }}
                     />
                   ) : activeSection === "profile" ? (
                     <ProfileView
@@ -128,6 +352,47 @@ export function App() {
           </div>
         </main>
       </div>
+
+      <AddGameModal
+        open={addGameOpen}
+        onClose={() => setAddGameOpen(false)}
+        onSubmit={async (input) => {
+          const created = await addGame(input);
+          pushToast({
+            kind: "success",
+            title: `Added ${created.title}`,
+            description: "Saved to local SQLite library",
+          });
+        }}
+      />
+
+      <CreateCollectionModal
+        open={createCollectionOpen}
+        onClose={() => setCreateCollectionOpen(false)}
+        onCreate={async (name, description) => {
+          const col = await addCollection(name, description);
+          pushToast({ kind: "success", title: `Created collection "${col.name}"` });
+        }}
+      />
+
+      {assignModalTarget ? (
+        <AssignCollectionsModal
+          open
+          gameTitle={assignModalTarget.title}
+          collections={collections}
+          initialSelectedIds={assignModalTarget.collectionIds}
+          onClose={() => setAssignModalTarget(null)}
+          onSave={async (ids) => {
+            await assignGameCollections(assignModalTarget.id, ids);
+            pushToast({ kind: "success", title: "Collections updated" });
+          }}
+          onCreateCollection={(name) => addCollection(name)}
+          onDeleteCollection={async (id) => {
+            await removeCollection(id);
+            pushToast({ kind: "info", title: "Collection deleted" });
+          }}
+        />
+      ) : null}
 
       <ToastViewport
         position={bootstrap?.settings.notificationPosition ?? "bottom-right"}

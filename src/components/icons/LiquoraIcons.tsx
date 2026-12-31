@@ -28,6 +28,24 @@ export function HomeIcon(props: IconProps) {
   );
 }
 
+export function LibraryIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="3" width="4" height="14" />
+      <rect x="8.5" y="3" width="3.5" height="14" />
+      <path d="M13.5 3.4l3.5 13.2" />
+    </BaseIcon>
+  );
+}
+
+export function CollectionIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M2.5 5h6l1.8 2H17.5v9h-15V5z" />
+    </BaseIcon>
+  );
+}
+
 export function PassportIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
@@ -100,6 +118,104 @@ export function PlayIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
       <path d="M6 4.2l10 5.8-10 5.8V4.2z" fill="currentColor" stroke="none" />
+    </BaseIcon>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M10 4v12M4 10h12" />
+    </BaseIcon>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="9" cy="9" r="5.2" />
+      <path d="M13 13l4 4" />
+    </BaseIcon>
+  );
+}
+
+export function GridViewIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="3" width="5.5" height="5.5" />
+      <rect x="11.5" y="3" width="5.5" height="5.5" />
+      <rect x="3" y="11.5" width="5.5" height="5.5" />
+      <rect x="11.5" y="11.5" width="5.5" height="5.5" />
+    </BaseIcon>
+  );
+}
+
+export function ListViewIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 5h14M3 10h14M3 15h14" />
+    </BaseIcon>
+  );
+}
+
+export function StarIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <BaseIcon {...props}>
+      <path
+        d="M10 2.8l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8l5-.7L10 2.8z"
+        fill={filled ? "currentColor" : "none"}
+      />
+    </BaseIcon>
+  );
+}
+
+export function BackIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M15.5 10H4.5M9 5.5L4.5 10 9 14.5" />
+    </BaseIcon>
+  );
+}
+
+export function EditIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z" />
+    </BaseIcon>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 5.5h12M7.5 5.5V3.5h5v2M5.5 5.5l.8 11h7.4l.8-11" />
+    </BaseIcon>
+  );
+}
+
+export function FolderOpenIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M2.5 5.5h5.5l1.6 1.8H17v2.2H4.2L2.5 15V5.5z" />
+      <path d="M2.5 15h12.8l2.2-5.5H4.8L2.5 15z" />
+    </BaseIcon>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 3l14 14M6.5 6.8C4.8 7.7 3.5 9.1 2.8 10c1.4 2.1 4.1 4 7.2 4 1.3 0 2.6-.3 3.7-.9M9.7 6.1C12.9 6.2 15.6 8 17.2 10c-.5.8-1.2 1.6-2.1 2.3" />
+    </BaseIcon>
+  );
+}
+
+export function ImageIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="2.5" y="3.5" width="15" height="13" />
+      <circle cx="7" cy="7.5" r="1.2" />
+      <path d="M3 14.5l4.2-4 3 2.8 2.4-2.1L17 15" />
     </BaseIcon>
   );
 }
