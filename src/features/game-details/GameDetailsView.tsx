@@ -37,6 +37,7 @@ import type {
   CollectionSummary,
   EmulatorProfile,
   GameDetail,
+  PlaySessionRecord,
   RequirementSpec,
   UpdateGameInput,
   UpsertMediaInput,
@@ -48,6 +49,7 @@ interface GameDetailsViewProps {
   game: GameDetail | null;
   collections: CollectionSummary[];
   emulatorProfiles: EmulatorProfile[];
+  sessions?: PlaySessionRecord[];
   loading: boolean;
   error: string | null;
   onBack: () => void;
@@ -56,6 +58,7 @@ interface GameDetailsViewProps {
   onToggleHidden: (id: string) => Promise<void>;
   onSaveGame: (input: UpdateGameInput) => Promise<void>;
   onSaveNotes: (id: string, notes: string) => Promise<void>;
+  onImportPlatformPlaytime?: (gameId: string, seconds: number) => Promise<void>;
   onDeleteGame: (id: string) => Promise<void>;
   onAddMedia: (input: UpsertMediaInput) => Promise<void>;
   onDeleteMedia: (gameId: string, mediaId: string) => Promise<void>;
@@ -68,6 +71,7 @@ export function GameDetailsView({
   game,
   collections,
   emulatorProfiles,
+  sessions = [],
   loading,
   error,
   onBack,
@@ -76,6 +80,7 @@ export function GameDetailsView({
   onToggleHidden,
   onSaveGame,
   onSaveNotes,
+  onImportPlatformPlaytime,
   onDeleteGame,
   onAddMedia,
   onDeleteMedia,
@@ -90,6 +95,9 @@ export function GameDetailsView({
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaKind, setMediaKind] = useState<UpsertMediaInput["kind"]>("cover");
   const [mediaLocation, setMediaLocation] = useState("");
+  const [importPlaytimeOpen, setImportPlaytimeOpen] = useState(false);
+  const [platformHoursInput, setPlatformHoursInput] = useState("");
+  const [savingPlatformTime, setSavingPlatformTime] = useState(false);
 
   useEffect(() => {
     setNotes(game?.personalNotes ?? "");
@@ -315,7 +323,27 @@ export function GameDetailsView({
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Surface variant="card" padding="md" className="space-y-1">
-          <p className="text-[11px] font-mono uppercase text-[#92929D]">{dict.details.playtime}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-mono uppercase text-[#92929D]">
+              {dict.details.playtime}
+            </p>
+            {onImportPlatformPlaytime ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPlatformHoursInput(
+                    game.platformPlaytimeSeconds > 0
+                      ? (game.platformPlaytimeSeconds / 3600).toFixed(1)
+                      : "",
+                  );
+                  setImportPlaytimeOpen(true);
+                }}
+                className="text-[11px] font-mono text-[#00E5FF] hover:underline"
+              >
+                Import Platform
+              </button>
+            ) : null}
+          </div>
           <p className="font-display text-3xl font-bold text-[#F5F5F5] tabular-nums">
             {formatPlaytime(game.totalPlaytimeSeconds)}
           </p>
@@ -531,6 +559,49 @@ export function GameDetailsView({
           <Surface variant="card" padding="lg" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-[#F5F5F5]">
+                Session History ({sessions.length})
+              </h2>
+            </div>
+            {sessions.length === 0 ? (
+              <p className="text-xs text-[#92929D]">
+                No local sessions recorded for this game yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-white/[0.06] max-h-60 overflow-y-auto">
+                {sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[#F5F5F5] tabular-nums">
+                          {new Date(s.startedAt).toLocaleString()}
+                        </span>
+                        <StatusBadge tone={s.launchOrigin === "external" ? "purple" : "cyan"}>
+                          {s.launchOrigin}
+                        </StatusBadge>
+                        {s.crashed ? <StatusBadge tone="danger">Crashed</StatusBadge> : null}
+                        {s.recovered ? <StatusBadge tone="purple">Recovered</StatusBadge> : null}
+                      </div>
+                      {s.processName ? (
+                        <p className="font-mono text-[10px] text-[#92929D] truncate">
+                          {s.processName}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="font-mono font-semibold text-[#F5F5F5] tabular-nums shrink-0">
+                      {s.endedAt ? formatPlaytime(s.durationSeconds) : "Running"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Surface>
+
+          <Surface variant="card" padding="lg" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-[#F5F5F5]">
                 {dict.details.personalNotes}
               </h2>
               <Button
@@ -616,6 +687,74 @@ export function GameDetailsView({
               </Button>
             ) : null}
           </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={importPlaytimeOpen}
+        onClose={() => setImportPlaytimeOpen(false)}
+        title="Import Official Platform Playtime"
+        description={game.title}
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setImportPlaytimeOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={savingPlatformTime}
+              onClick={async () => {
+                if (!onImportPlatformPlaytime) return;
+                const parsed = Number.parseFloat(platformHoursInput);
+                if (Number.isNaN(parsed) || parsed < 0) {
+                  pushToast({
+                    kind: "error",
+                    title: "Invalid hours value",
+                    description: "Enter a non-negative number of hours (e.g. 42.5).",
+                  });
+                  return;
+                }
+                setSavingPlatformTime(true);
+                try {
+                  await onImportPlatformPlaytime(game.id, Math.round(parsed * 3600));
+                  setImportPlaytimeOpen(false);
+                  pushToast({
+                    kind: "success",
+                    title: "Platform playtime updated",
+                    description: "Stored separately from local LIQUORA sessions.",
+                  });
+                } catch (err) {
+                  pushToast({
+                    kind: "error",
+                    title: "Failed to import playtime",
+                    description: extractErrorMessage(err),
+                  });
+                } finally {
+                  setSavingPlatformTime(false);
+                }
+              }}
+            >
+              Save Platform Hours
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[#92929D] leading-relaxed">
+            Record official playtime reported by Steam, Epic, GOG, or console trackers. LIQUORA
+            always keeps imported platform hours separate from local tracked sessions.
+          </p>
+          <TextInput
+            id="import-platform-hours"
+            label="Official Platform Hours"
+            type="number"
+            min="0"
+            step="0.1"
+            placeholder="e.g. 42.5"
+            value={platformHoursInput}
+            onChange={(e) => setPlatformHoursInput(e.target.value)}
+          />
         </div>
       </Modal>
 
