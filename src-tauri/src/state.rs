@@ -1,0 +1,65 @@
+use std::path::PathBuf;
+use std::time::Instant;
+
+use directories::ProjectDirs;
+
+use crate::db::Database;
+use crate::error::{AppError, AppResult};
+
+#[derive(Debug, Clone)]
+pub struct AppPaths {
+    pub data_dir: PathBuf,
+    pub log_dir: PathBuf,
+    pub cache_dir: PathBuf,
+    pub database_file: PathBuf,
+}
+
+impl AppPaths {
+    pub fn resolve() -> AppResult<Self> {
+        let project_dirs = ProjectDirs::from("app", "liquora", "LIQUORA").ok_or_else(|| {
+            AppError::Internal("unable to resolve platform application directories".to_string())
+        })?;
+
+        let data_dir = project_dirs.data_dir().to_path_buf();
+        let cache_dir = project_dirs.cache_dir().to_path_buf();
+        let log_dir = data_dir.join("logs");
+        let database_file = data_dir.join("liquora.db");
+
+        Ok(Self {
+            data_dir,
+            log_dir,
+            cache_dir,
+            database_file,
+        })
+    }
+}
+
+pub struct AppState {
+    pub db: Database,
+    pub paths: AppPaths,
+    pub started_at: Instant,
+    pub startup_ms: u64,
+}
+
+impl AppState {
+    pub fn initialize() -> AppResult<Self> {
+        let started_at = Instant::now();
+        let paths = AppPaths::resolve()?;
+        crate::logging::init_logging(&paths.log_dir);
+        std::fs::create_dir_all(&paths.cache_dir)?;
+
+        let db = Database::open_file(&paths.database_file)?;
+        let startup_ms = started_at.elapsed().as_millis() as u64;
+
+        Ok(Self {
+            db,
+            paths,
+            started_at,
+            startup_ms,
+        })
+    }
+
+    pub fn uptime_ms(&self) -> u64 {
+        self.started_at.elapsed().as_millis() as u64
+    }
+}

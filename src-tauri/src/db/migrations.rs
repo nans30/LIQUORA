@@ -1,0 +1,79 @@
+use chrono::Utc;
+use rusqlite::{params, Connection};
+use tracing::info;
+
+use crate::error::AppResult;
+
+struct Migration {
+    version: i64,
+    name: &'static str,
+    sql: &'static str,
+}
+
+const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "0001_initial_schema",
+    sql: include_str!("../../migrations/0001_initial_schema.sql"),
+}];
+
+pub fn run_migrations(conn: &Connection) -> AppResult<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            applied_at TEXT NOT NULL
+        );
+        ",
+    )?;
+
+    let current_version = current_schema_version(conn)?;
+
+    for migration in MIGRATIONS {
+        if migration.version > current_version {
+            info!(
+                version = migration.version,
+                name = migration.name,
+                "Applying SQLite migration"
+            );
+
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(migration.sql)?;
+            tx.execute(
+                "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?1, ?2, ?3)",
+                params![migration.version, migration.name, Utc::now().to_rfc3339()],
+            )?;
+            tx.commit()?;
+        }
+    }
+
+    Ok(())
+}
+
+pub fn current_schema_version(conn: &Connection) -> AppResult<i64> {
+    let version: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_are_idempotent() {
+        let conn = Connection::open_in_memory().expect("in-memory sqlite");
+        run_migrations(&conn).expect("first migration run");
+        run_migrations(&conn).expect("second migration run");
+
+        assert_eq!(current_schema_version(&conn).expect("version"), 1);
+
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(count, 1);
+    }
+}

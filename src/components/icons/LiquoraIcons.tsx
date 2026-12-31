@@ -1,0 +1,182 @@
+import type { SVGProps } from "react";
+
+type IconProps = SVGProps<SVGSVGElement>;
+
+function BaseIcon({ children, className = "w-4 h-4", ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 9.2L10 3l7 6.2V17h-4.8v-4.8H7.8V17H3V9.2z" />
+    </BaseIcon>
+  );
+}
+
+export function PassportIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="3" width="14" height="14" />
+      <circle cx="10" cy="8.2" r="2.3" />
+      <path d="M6.2 14.5c.7-1.9 2.1-2.8 3.8-2.8s3.1.9 3.8 2.8" />
+    </BaseIcon>
+  );
+}
+
+export function DesignSystemIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="3" width="6" height="6" />
+      <rect x="11" y="3" width="6" height="6" />
+      <rect x="3" y="11" width="6" height="6" />
+      <path d="M11 14h6M14 11v6" />
+    </BaseIcon>
+  );
+}
+
+export function SettingsIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="10" cy="10" r="2.7" />
+      <path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6" />
+    </BaseIcon>
+  );
+}
+
+export function TrophyIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M6 3h8v5.2a4 4 0 0 1-8 0V3z" />
+      <path d="M6 5H3.5v2.2A2.5 2.5 0 0 0 6 9.5M14 5h2.5v2.2A2.5 2.5 0 0 1 14 9.5" />
+      <path d="M10 12.2V16M7 16.5h6" />
+    </BaseIcon>
+  );
+}
+
+export function DatabaseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <ellipse cx="10" cy="5" rx="6" ry="2.2" />
+      <path d="M4 5v10c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2V5" />
+      <path d="M4 10c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2" />
+    </BaseIcon>
+  );
+}
+
+export function SidebarToggleIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="2.5" y="3.5" width="15" height="13" />
+      <path d="M7.5 3.5v13" />
+    </BaseIcon>
+  );
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M16.2 7.5A6.5 6.5 0 1 0 16 12.8" />
+      <path d="M16.5 3.8v3.9h-3.9" />
+    </BaseIcon>
+  );
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M6 4.2l10 5.8-10 5.8V4.2z" fill="currentColor" stroke="none" />
+    </BaseIcon>
+  );
+}
+
+export function MinimizeIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 10h12" />
+    </BaseIcon>
+  );
+}
+
+export function MaximizeIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="4" y="4" width="12" height="12" />
+    </BaseIcon>
+  );
+}
+
+export function RestoreIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="4" y="6.5" width="9.5" height="9.5" />
+      <path d="M6.5 6.5V4H16v9.5h-2.5" />
+    </BaseIcon>
+  );
+}
+
+export function FullscreenIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" />
+    </BaseIcon>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4.5 4.5l11 11M15.5 4.5l-11 11" />
+    </BaseIcon>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 10.5l4 4L16 5.5" />
+    </BaseIcon>
+  );
+}
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M10 3L2.5 16.5h15L10 3z" />
+      <path d="M10 8v4M10 14.2v.4" />
+    </BaseIcon>
+  );
+}
+
+export function InkoEyeMark(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      aria-hidden="true"
+      className={props.className ?? "w-6 h-6"}
+      {...props}
+    >
+      <path
+        d="M2.5 14C5.5 8.5 10.2 6.5 14 6.5c4.2 0 8.5 2 11.5 7.5-3 5.5-7.3 7.5-11.5 7.5-3.8 0-8.5-2-11.5-7.5z"
+        stroke="#F5F5F5"
+        strokeWidth="2.1"
+      />
+      <path d="M11.6 10.4L18 14l-6.4 3.6v-7.2z" fill="#00E5FF" />
+    </svg>
+  );
+}
