@@ -5,6 +5,7 @@ use directories::ProjectDirs;
 
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
+use crate::services::watcher::DirectoryWatcher;
 
 #[derive(Debug, Clone)]
 pub struct AppPaths {
@@ -37,6 +38,7 @@ impl AppPaths {
 pub struct AppState {
     pub db: Database,
     pub paths: AppPaths,
+    pub watcher: DirectoryWatcher,
     pub started_at: Instant,
     pub startup_ms: u64,
 }
@@ -54,6 +56,7 @@ impl AppState {
         Ok(Self {
             db,
             paths,
+            watcher: DirectoryWatcher::new(),
             started_at,
             startup_ms,
         })
