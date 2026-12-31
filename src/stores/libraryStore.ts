@@ -15,6 +15,7 @@ import {
   getLibraryFilters,
   importDetectedGames,
   importExecutablePaths,
+  importPlatformGames,
   launchGame,
   listCollections,
   listEmulatorProfiles,
@@ -40,6 +41,7 @@ import type {
   GamePlatform,
   HomeFeed,
   ImportCandidateInput,
+  ImportPlatformGameInput,
   ImportSummary,
   LaunchResult,
   LibraryFilterOptions,
@@ -104,6 +106,7 @@ interface LibraryStoreState {
   toggleScanDir: (id: string, enabled: boolean) => Promise<void>;
   removeScanDir: (id: string) => Promise<void>;
   importCandidates: (items: ImportCandidateInput[]) => Promise<ImportSummary>;
+  importPlatformEntries: (items: ImportPlatformGameInput[]) => Promise<ImportSummary>;
   importExePaths: (paths: string[], platform?: GamePlatform) => Promise<ImportSummary>;
   verifyInstallations: () => Promise<VerificationReport>;
 
@@ -343,6 +346,12 @@ export const useLibraryStore = create<LibraryStoreState>((set, get) => ({
 
   importCandidates: async (items) => {
     const summary = await importDetectedGames(items);
+    await Promise.all([get().loadLibrary(), get().loadHome()]);
+    return summary;
+  },
+
+  importPlatformEntries: async (items) => {
+    const summary = await importPlatformGames(items);
     await Promise.all([get().loadLibrary(), get().loadHome()]);
     return summary;
   },

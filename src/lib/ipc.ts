@@ -17,6 +17,7 @@ import type {
   GamePlatform,
   HomeFeed,
   ImportCandidateInput,
+  ImportPlatformGameInput,
   ImportPlatformPlaytimeInput,
   ImportSummary,
   LaunchResult,
@@ -24,12 +25,16 @@ import type {
   LibraryQueryInput,
   LibrarySummary,
   NewGameInput,
+  PlatformDetectionReport,
   PlaySessionRecord,
   PlaytimeAnalytics,
   PlaytimeEventPayload,
   PlaytimePeriod,
   RecoveredSessionsReport,
+  SaveSteamIntegrationInput,
   ScanDirectory,
+  SteamIntegrationConfig,
+  SteamPlaytimeSyncReport,
   SystemHealth,
   UpdateEmulatorProfileInput,
   UpdateGameInput,
@@ -837,6 +842,49 @@ export async function subscribePlaytimeUpdated(
   return listen<PlaytimeEventPayload>("liquora://playtime-updated", (ev) => {
     handler(ev.payload);
   });
+}
+
+export async function detectInstalledPlatforms(
+  platforms?: string[],
+): Promise<PlatformDetectionReport> {
+  if (!isTauriRuntime()) {
+    return { platforms: [], games: [] };
+  }
+  return invoke<PlatformDetectionReport>("detect_installed_platforms", {
+    platforms: platforms ?? null,
+  });
+}
+
+export async function importPlatformGames(
+  items: ImportPlatformGameInput[],
+): Promise<ImportSummary> {
+  if (!isTauriRuntime()) {
+    return { importedCount: 0, skippedDuplicates: 0, errors: [], importedGameIds: [] };
+  }
+  return invoke<ImportSummary>("import_platform_games", { items });
+}
+
+export async function getSteamIntegrationConfig(): Promise<SteamIntegrationConfig> {
+  if (!isTauriRuntime()) {
+    return { steamId: "", hasApiKey: false };
+  }
+  return invoke<SteamIntegrationConfig>("get_steam_integration_config");
+}
+
+export async function saveSteamIntegrationConfig(
+  input: SaveSteamIntegrationInput,
+): Promise<SteamIntegrationConfig> {
+  if (!isTauriRuntime()) {
+    return { steamId: input.steamId.trim(), hasApiKey: Boolean(input.apiKey?.trim()) };
+  }
+  return invoke<SteamIntegrationConfig>("save_steam_integration_config", { input });
+}
+
+export async function syncOfficialSteamPlaytime(): Promise<SteamPlaytimeSyncReport> {
+  if (!isTauriRuntime()) {
+    throw new Error("Steam Web API sync requires the LIQUORA desktop runtime.");
+  }
+  return invoke<SteamPlaytimeSyncReport>("sync_official_steam_playtime");
 }
 
 export async function minimizeWindow(): Promise<void> {

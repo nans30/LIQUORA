@@ -459,6 +459,61 @@ export interface PlaytimeEventPayload {
   crashed: boolean;
 }
 
+export interface PlatformDetectedGame {
+  title: string;
+  platform: GamePlatform;
+  platformAppId: string;
+  installDir: string;
+  executablePath: string | null;
+  launchUri: string | null;
+  sizeBytes: number;
+  gameVersion: string | null;
+  alreadyImported: boolean;
+  duplicateReason: string | null;
+}
+
+export interface PlatformStatusSummary {
+  platform: GamePlatform;
+  label: string;
+  detectedLauncher: boolean;
+  gamesFound: number;
+  newGames: number;
+  note: string | null;
+}
+
+export interface PlatformDetectionReport {
+  platforms: PlatformStatusSummary[];
+  games: PlatformDetectedGame[];
+}
+
+export interface ImportPlatformGameInput {
+  title: string;
+  platform: GamePlatform;
+  platformAppId: string;
+  installDir: string;
+  executablePath: string | null;
+  launchUri: string | null;
+  sizeBytes: number;
+  gameVersion: string | null;
+}
+
+export interface SteamIntegrationConfig {
+  steamId: string;
+  hasApiKey: boolean;
+}
+
+export interface SaveSteamIntegrationInput {
+  steamId: string;
+  apiKey?: string | null;
+}
+
+export interface SteamPlaytimeSyncReport {
+  ownedGamesFetched: number;
+  matchedLocalGames: number;
+  updatedGames: number;
+  totalPlatformSeconds: number;
+}
+
 export interface AppErrorPayload {
   code: string;
   message: string;
