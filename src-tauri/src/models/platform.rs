@@ -1,0 +1,70 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformDetectedGame {
+    pub title: String,
+    pub platform: String,
+    pub platform_app_id: String,
+    pub install_dir: String,
+    pub executable_path: Option<String>,
+    pub launch_uri: Option<String>,
+    pub size_bytes: i64,
+    pub game_version: Option<String>,
+    pub already_imported: bool,
+    pub duplicate_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformStatusSummary {
+    pub platform: String,
+    pub label: String,
+    pub detected_launcher: bool,
+    pub games_found: usize,
+    pub new_games: usize,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformDetectionReport {
+    pub platforms: Vec<PlatformStatusSummary>,
+    pub games: Vec<PlatformDetectedGame>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPlatformGameInput {
+    pub title: String,
+    pub platform: String,
+    pub platform_app_id: String,
+    pub install_dir: String,
+    pub executable_path: Option<String>,
+    pub launch_uri: Option<String>,
+    pub size_bytes: i64,
+    pub game_version: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamIntegrationConfig {
+    pub steam_id: String,
+    pub has_api_key: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveSteamIntegrationInput {
+    pub steam_id: String,
+    pub api_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamPlaytimeSyncReport {
+    pub owned_games_fetched: usize,
+    pub matched_local_games: usize,
+    pub updated_games: usize,
+    pub total_platform_seconds: i64,
+}

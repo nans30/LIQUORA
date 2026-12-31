@@ -2,6 +2,7 @@ pub mod collection;
 pub mod emulator;
 pub mod game;
 pub mod home;
+pub mod platform;
 pub mod playtime;
 pub mod profile;
 pub mod scanner;
