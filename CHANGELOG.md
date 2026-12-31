@@ -5,6 +5,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 6: Metadata & Artwork Manager and Downloads Queue (2026-12-31)
+
+#### Added
+- SQLite migration `0004_metadata_cache.sql` adding `metadata_cache` for provider response caching with TTL expiration.
+- Persistent `download_jobs` queue and `metadata_cache` SQLite repositories (`db::queries::downloads`) with automatic interrupted-job recovery on boot.
+- Zero-key offline-ready metadata providers (`services::metadata::steam_store`, `services::metadata::pcgamingwiki`) plus optional API-key providers (`services::metadata::external_providers`: SteamGridDB, RAWG, and IGDB via Twitch OAuth). HowLongToBeat is intentionally omitted unless permitted API access is available.
+- Local artwork disk cache (`services::metadata::artwork_cache`) saving covers, banners, logos, and screenshots under `<cache_dir>/artwork/<game_id>/` and a fallback orchestrator (`Steam Store -> SteamGridDB -> IGDB -> RAWG -> PCGamingWiki`) that merges missing fields without overwriting custom user edits.
+- Event-driven pausable `DownloadManager` background worker (`services::download_manager`) driven by `tokio::sync::Notify` (0% idle CPU) with queue-wide and per-job pause/resume/cancel/retry controls and live `liquora://downloads-updated` events.
+- Frontend **Downloads** page (`DownloadsView`), **Manual Metadata Match** modal (`ManualMatchModal`), **Metadata Providers & Artwork Cache** panel (`MetadataProvidersPanel`) in Settings, Sidebar active-queue badge, and quick match/fetch actions in Library context menu and Game Details.
+
 ### Phase 5: Steam, Epic Games, and Multi-Platform Launcher Integrations (2026-12-31)
 
 #### Added

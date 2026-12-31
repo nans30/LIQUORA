@@ -47,11 +47,11 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Platform playtime import (optional Steam Web API `GetOwnedGames`) while respecting official launchers & auth
 
 ### Phase 6: Metadata & Artwork Manager + Downloads Queue
-- [ ] Modular metadata provider trait (`Steam Web API`, `SteamGridDB`, `IGDB`, `RAWG`, `PCGamingWiki`, `HowLongToBeat` if permitted)
-- [ ] Provider fallback chain & local disk/SQLite caching
-- [ ] Manual game matching modal for misidentified titles
-- [ ] Custom cover, banner, and logo uploader + disk artwork cache
-- [ ] Downloads page (metadata queue, artwork download manager, pause/resume, history)
+- [x] Modular metadata provider trait (`Steam Web API`, `SteamGridDB`, `IGDB`, `RAWG`, `PCGamingWiki`, `HowLongToBeat` if permitted)
+- [x] Provider fallback chain & local disk/SQLite caching
+- [x] Manual game matching modal for misidentified titles
+- [x] Custom cover, banner, and logo uploader + disk artwork cache
+- [x] Downloads page (metadata queue, artwork download manager, pause/resume, history)
 
 ### Phase 7: Universal Achievement System (`INK Trophy` & `INK Memory`)
 - [ ] Steam Web API achievement schema fetch & caching (name, description, icons, global %, hidden flags)

@@ -60,6 +60,7 @@ Every opened connection applies:
 - `save_backups`: **INK Vault** backup ledger (archive path, SHA-256 hash, byte size, timestamp).
 - `emulator_profiles` (`0002_emulator_profiles.sql`): Reusable emulator definitions (`name`, `executable_path`, `default_args_template` with `{rom}` expansion, `rom_extensions_json`, `working_dir`) linked to `games.emulator_profile_id`, `games.rom_path`, and `games.launch_uri`.
 - `play_sessions` (`0003_playtime_heartbeats.sql`): Adds `heartbeat_at`, `process_id`, `exit_code`, and `idx_play_sessions_single_open` (database-level anti-double-counting guard) powering the background `PlaytimeTracker` (`sysinfo`) and automatic crash recovery on boot.
+- `metadata_cache` (`0004_metadata_cache.sql`): Caches normalized provider responses (`provider`, `lookup_key`, `payload_json`, `expires_at`) to eliminate redundant network calls across restarts.
 
 ## 3. Rust Module Boundaries
 
@@ -69,6 +70,8 @@ Every opened connection applies:
 - `db/queries/*`: Pure SQL repository functions taking `&Connection` so every repository is directly unit-testable with in-memory SQLite (`Connection::open_in_memory()`).
 - `commands/*`: Thin Tauri command wrappers validating inputs, delegating to `db::queries` or services, and returning `Result<T, AppError>`.
 - `services/platforms/*`: Offline-first local launcher manifest/registry detectors (`steam`, `epic`, `gog`, `ubisoft`, `ea`, `xbox`) plus optional Steam Web API official playtime importer (`steam_api`). All platform integrations preserve official launcher URIs and authentication.
+- `services/metadata/*`: Modular metadata & artwork providers (`steam_store`, `pcgamingwiki`, `external_providers` for SteamGridDB/RAWG/IGDB), fallback chain merger, and `<cache_dir>/artwork/` local disk cache (`artwork_cache`).
+- `services/download_manager.rs`: Event-driven (`tokio::sync::Notify`) background download queue worker supporting pause/resume/cancel/retry, persisted in SQLite `download_jobs`, emitting `liquora://downloads-updated`.
 
 ## 4. IPC Contract (Phase 1)
 
