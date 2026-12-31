@@ -6,11 +6,15 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
   ActiveSessionSnapshot,
   AppBootstrap,
+  ApplyManualMatchInput,
   AppSettings,
   CollectionSummary,
   CreateEmulatorProfileInput,
   DetectedGameCandidate,
+  DownloadJobRecord,
+  DownloadsOverview,
   EmulatorProfile,
+  EnqueueBatchResult,
   GameCardItem,
   GameDetail,
   GameMediaItem,
@@ -24,6 +28,8 @@ import type {
   LibraryFilterOptions,
   LibraryQueryInput,
   LibrarySummary,
+  MetadataProvidersConfig,
+  MetadataSearchCandidate,
   NewGameInput,
   PlatformDetectionReport,
   PlaySessionRecord,
@@ -31,6 +37,7 @@ import type {
   PlaytimeEventPayload,
   PlaytimePeriod,
   RecoveredSessionsReport,
+  SaveMetadataProvidersInput,
   SaveSteamIntegrationInput,
   ScanDirectory,
   SteamIntegrationConfig,
@@ -885,6 +892,113 @@ export async function syncOfficialSteamPlaytime(): Promise<SteamPlaytimeSyncRepo
     throw new Error("Steam Web API sync requires the LIQUORA desktop runtime.");
   }
   return invoke<SteamPlaytimeSyncReport>("sync_official_steam_playtime");
+}
+
+export async function getMetadataProvidersConfig(): Promise<MetadataProvidersConfig> {
+  if (!isTauriRuntime()) {
+    return {
+      hasSteamgriddbKey: false,
+      hasRawgKey: false,
+      hasIgdbCredentials: false,
+      artworkCacheBytes: 0,
+      artworkCachedFiles: 0,
+    };
+  }
+  return invoke<MetadataProvidersConfig>("get_metadata_providers_config");
+}
+
+export async function saveMetadataProvidersConfig(
+  input: SaveMetadataProvidersInput,
+): Promise<MetadataProvidersConfig> {
+  if (!isTauriRuntime()) {
+    return getMetadataProvidersConfig();
+  }
+  return invoke<MetadataProvidersConfig>("save_metadata_providers_config", { input });
+}
+
+export async function clearArtworkCache(): Promise<number> {
+  if (!isTauriRuntime()) return 0;
+  return invoke<number>("clear_artwork_cache");
+}
+
+export async function searchMetadata(
+  query: string,
+  provider?: string,
+): Promise<MetadataSearchCandidate[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<MetadataSearchCandidate[]>("search_metadata", {
+    query,
+    provider: provider ?? null,
+  });
+}
+
+export async function applyManualMatch(
+  input: ApplyManualMatchInput,
+): Promise<GameDetail> {
+  if (!isTauriRuntime()) {
+    throw new Error("Metadata matching requires the LIQUORA desktop runtime.");
+  }
+  return invoke<GameDetail>("apply_manual_match", { input });
+}
+
+export async function getDownloadsOverview(): Promise<DownloadsOverview> {
+  if (!isTauriRuntime()) {
+    return { queuePaused: false, activeJobs: [], historyJobs: [] };
+  }
+  return invoke<DownloadsOverview>("get_downloads_overview");
+}
+
+export async function enqueueGameMetadataDownload(
+  gameId: string,
+  provider = "auto",
+): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>("enqueue_game_metadata_download", { gameId, provider });
+}
+
+export async function enqueueMissingMetadataBatch(): Promise<EnqueueBatchResult> {
+  if (!isTauriRuntime()) return { queuedCount: 0, skippedCount: 0 };
+  return invoke<EnqueueBatchResult>("enqueue_missing_metadata_batch");
+}
+
+export async function pauseDownloadsQueue(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("pause_downloads_queue");
+}
+
+export async function resumeDownloadsQueue(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("resume_downloads_queue");
+}
+
+export async function pauseDownloadJob(id: string): Promise<DownloadJobRecord> {
+  return invoke<DownloadJobRecord>("pause_download_job", { id });
+}
+
+export async function resumeDownloadJob(id: string): Promise<DownloadJobRecord> {
+  return invoke<DownloadJobRecord>("resume_download_job", { id });
+}
+
+export async function cancelDownloadJob(id: string): Promise<DownloadJobRecord> {
+  return invoke<DownloadJobRecord>("cancel_download_job", { id });
+}
+
+export async function retryDownloadJob(id: string): Promise<DownloadJobRecord> {
+  return invoke<DownloadJobRecord>("retry_download_job", { id });
+}
+
+export async function clearDownloadHistory(): Promise<number> {
+  if (!isTauriRuntime()) return 0;
+  return invoke<number>("clear_download_history");
+}
+
+export async function subscribeDownloadsUpdated(
+  handler: () => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  return listen("liquora://downloads-updated", () => {
+    handler();
+  });
 }
 
 export async function minimizeWindow(): Promise<void> {

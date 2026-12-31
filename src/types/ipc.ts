@@ -40,6 +40,7 @@ export type NavSection =
   | "library"
   | "game-details"
   | "playtime"
+  | "downloads"
   | "profile"
   | "design-system"
   | "settings";
@@ -512,6 +513,61 @@ export interface SteamPlaytimeSyncReport {
   matchedLocalGames: number;
   updatedGames: number;
   totalPlatformSeconds: number;
+}
+
+export interface MetadataSearchCandidate {
+  provider: string;
+  externalId: string;
+  title: string;
+  releaseYear: number | null;
+  thumbnailUrl: string | null;
+  subtitle: string | null;
+}
+
+export interface MetadataProvidersConfig {
+  hasSteamgriddbKey: boolean;
+  hasRawgKey: boolean;
+  hasIgdbCredentials: boolean;
+  artworkCacheBytes: number;
+  artworkCachedFiles: number;
+}
+
+export interface SaveMetadataProvidersInput {
+  steamgriddbApiKey?: string | null;
+  rawgApiKey?: string | null;
+  igdbClientId?: string | null;
+  igdbClientSecret?: string | null;
+}
+
+export interface DownloadJobRecord {
+  id: string;
+  gameId: string | null;
+  gameTitle: string | null;
+  jobType: string;
+  provider: string;
+  status: "queued" | "running" | "paused" | "completed" | "failed" | "cancelled";
+  progress: number;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DownloadsOverview {
+  queuePaused: boolean;
+  activeJobs: DownloadJobRecord[];
+  historyJobs: DownloadJobRecord[];
+}
+
+export interface ApplyManualMatchInput {
+  gameId: string;
+  provider: string;
+  externalId: string;
+  downloadArtwork: boolean;
+}
+
+export interface EnqueueBatchResult {
+  queuedCount: number;
+  skippedCount: number;
 }
 
 export interface AppErrorPayload {
