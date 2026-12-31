@@ -18,14 +18,24 @@ import {
   toggleMaximizeWindow,
 } from "@/lib/ipc";
 import type { Dictionary } from "@/lib/i18n";
+import type { ActiveSessionSnapshot } from "@/types/ipc";
+import { LiveSessionPill } from "./LiveSessionPill";
 
 interface TitleBarProps {
   dict: Dictionary;
   journalMode: string;
   schemaVersion: number;
+  activeSessions?: ActiveSessionSnapshot[];
+  onOpenPlaytime?: () => void;
 }
 
-export function TitleBar({ dict, journalMode, schemaVersion }: TitleBarProps) {
+export function TitleBar({
+  dict,
+  journalMode,
+  schemaVersion,
+  activeSessions = [],
+  onOpenPlaytime,
+}: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const desktop = isTauriRuntime();
@@ -86,6 +96,12 @@ export function TitleBar({ dict, journalMode, schemaVersion }: TitleBarProps) {
           ) : null}
         </div>
       </div>
+
+      {onOpenPlaytime ? (
+        <div className="px-2 shrink-0">
+          <LiveSessionPill sessions={activeSessions} onClick={onOpenPlaytime} />
+        </div>
+      ) : null}
 
       <div className="flex items-center h-full shrink-0">
         <button
