@@ -324,7 +324,7 @@ fn is_ignored_dir(name: &str) -> bool {
     IGNORED_DIR_NAMES.iter().any(|bad| lower == *bad)
 }
 
-fn pick_best_executable_in_folder(game_root: &Path, max_depth: usize) -> Option<PathBuf> {
+pub fn pick_best_executable_in_folder(game_root: &Path, max_depth: usize) -> Option<PathBuf> {
     let folder_name = game_root
         .file_name()
         .and_then(|n| n.to_str())

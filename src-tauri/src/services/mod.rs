@@ -1,4 +1,5 @@
 pub mod launcher;
+pub mod platforms;
 pub mod playtime_tracker;
 pub mod process_matcher;
 pub mod scanner;

@@ -1,0 +1,319 @@
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::services::scanner::{calculate_dir_size_bytes, pick_best_executable_in_folder};
+
+const IGNORED_STEAM_APP_IDS: &[&str] = &["228980", "250820", "1070560", "1391110", "1628350"];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawPlatformGame {
+    pub title: String,
+    pub platform: String,
+    pub platform_app_id: String,
+    pub install_dir: String,
+    pub executable_path: Option<String>,
+    pub launch_uri: Option<String>,
+    pub size_bytes: i64,
+    pub game_version: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SteamManifest {
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub size_on_disk: i64,
+    pub state_flags: Option<u32>,
+}
+
+pub fn detect_steam_games() -> (bool, Vec<RawPlatformGame>, Option<String>) {
+    let Some(steam_root) = locate_steam_root() else {
+        return (
+            false,
+            Vec::new(),
+            Some("Steam installation not detected on this system".to_string()),
+        );
+    };
+
+    let library_roots = collect_steam_library_roots(&steam_root);
+    let mut games = Vec::new();
+    let mut seen_ids = HashSet::new();
+
+    for lib_root in library_roots {
+        let steamapps = lib_root.join("steamapps");
+        let Ok(entries) = fs::read_dir(&steamapps) else {
+            continue;
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if !file_name.starts_with("appmanifest_") || !file_name.ends_with(".acf") {
+                continue;
+            }
+            let Ok(content) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let Some(manifest) = parse_app_manifest_acf(&content) else {
+                continue;
+            };
+
+            if !is_playable_steam_manifest(&manifest) || !seen_ids.insert(manifest.app_id.clone()) {
+                continue;
+            }
+
+            let full_install_dir = steamapps.join("common").join(&manifest.install_dir);
+            let exe_path = if full_install_dir.is_dir() {
+                pick_best_executable_in_folder(&full_install_dir, 3)
+                    .map(|p| p.display().to_string())
+            } else {
+                None
+            };
+            let size_bytes = if manifest.size_on_disk > 0 {
+                manifest.size_on_disk
+            } else if full_install_dir.is_dir() {
+                calculate_dir_size_bytes(&full_install_dir)
+            } else {
+                0
+            };
+
+            games.push(RawPlatformGame {
+                title: manifest.name,
+                platform: "steam".to_string(),
+                launch_uri: Some(format!("steam://rungameid/{}", manifest.app_id)),
+                platform_app_id: manifest.app_id,
+                install_dir: full_install_dir.display().to_string(),
+                executable_path: exe_path,
+                size_bytes,
+                game_version: None,
+            });
+        }
+    }
+
+    (true, games, None)
+}
+
+pub fn collect_steam_library_roots(steam_root: &Path) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let mut seen = HashSet::new();
+
+    let primary_norm = steam_root.display().to_string().to_lowercase();
+    if seen.insert(primary_norm) {
+        roots.push(steam_root.to_path_buf());
+    }
+
+    let vdf_path = steam_root.join("steamapps").join("libraryfolders.vdf");
+    if let Ok(raw) = fs::read_to_string(&vdf_path) {
+        for extra in parse_library_folders_vdf(&raw) {
+            let norm = extra.display().to_string().to_lowercase();
+            if extra.is_dir() && seen.insert(norm) {
+                roots.push(extra);
+            }
+        }
+    }
+
+    roots
+}
+
+pub fn parse_library_folders_vdf(content: &str) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for line in content.lines() {
+        let tokens = extract_quoted_tokens(line);
+        if tokens.len() >= 2 {
+            let key = tokens[0].to_lowercase();
+            let val = unescape_vdf_string(&tokens[1]);
+            let is_path_key = key == "path" && !val.is_empty();
+            let is_legacy_numeric_path = key.chars().all(|c| c.is_ascii_digit())
+                && (val.contains('\\') || val.contains('/'));
+            if is_path_key || is_legacy_numeric_path {
+                paths.push(PathBuf::from(val));
+            }
+        }
+    }
+    paths
+}
+
+pub fn parse_app_manifest_acf(content: &str) -> Option<SteamManifest> {
+    let mut app_id = None;
+    let mut name = None;
+    let mut install_dir = None;
+    let mut size_on_disk: i64 = 0;
+    let mut state_flags = None;
+
+    for line in content.lines() {
+        let tokens = extract_quoted_tokens(line);
+        if tokens.len() >= 2 {
+            let key = tokens[0].to_lowercase();
+            let val = unescape_vdf_string(&tokens[1]);
+            match key.as_str() {
+                "appid" => app_id = Some(val),
+                "name" => name = Some(val),
+                "installdir" => install_dir = Some(val),
+                "sizeondisk" => size_on_disk = val.parse::<i64>().unwrap_or(0),
+                "stateflags" => state_flags = val.parse::<u32>().ok(),
+                _ => {}
+            }
+        }
+    }
+
+    Some(SteamManifest {
+        app_id: app_id?,
+        name: name?,
+        install_dir: install_dir?,
+        size_on_disk,
+        state_flags,
+    })
+}
+
+fn is_playable_steam_manifest(m: &SteamManifest) -> bool {
+    if IGNORED_STEAM_APP_IDS.contains(&m.app_id.as_str()) {
+        return false;
+    }
+    let lower = m.name.to_lowercase();
+    if lower.starts_with("proton ")
+        || lower.starts_with("steam linux runtime")
+        || lower.contains("steamworks common redistributables")
+    {
+        return false;
+    }
+    // StateFlags bit 4 = Fully Installed; allow if absent or set
+    if let Some(flags) = m.state_flags {
+        if flags > 0 && (flags & 4) == 0 {
+            return false;
+        }
+    }
+    true
+}
+
+fn extract_quoted_tokens(line: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '"' {
+            let mut buf = String::new();
+            while let Some(inner) = chars.next() {
+                if inner == '\\' {
+                    buf.push('\\');
+                    if let Some(escaped) = chars.next() {
+                        buf.push(escaped);
+                    }
+                } else if inner == '"' {
+                    break;
+                } else {
+                    buf.push(inner);
+                }
+            }
+            tokens.push(buf);
+        }
+    }
+    tokens
+}
+
+fn unescape_vdf_string(raw: &str) -> String {
+    raw.replace("\\\\", "\\").replace("\\\"", "\"")
+}
+
+fn locate_steam_root() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+        use winreg::RegKey;
+
+        if let Ok(hkcu) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam") {
+            if let Ok(path) = hkcu.get_value::<String, _>("SteamPath") {
+                let p = PathBuf::from(path.replace('/', "\\"));
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+        if let Ok(hklm) =
+            RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey("SOFTWARE\\WOW6432Node\\Valve\\Steam")
+        {
+            if let Ok(path) = hklm.get_value::<String, _>("InstallPath") {
+                let p = PathBuf::from(path);
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+        for candidate in [
+            "C:\\Program Files (x86)\\Steam",
+            "C:\\Program Files\\Steam",
+            "D:\\Steam",
+            "E:\\Steam",
+        ] {
+            let p = PathBuf::from(candidate);
+            if p.join("steamapps").is_dir() {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let home = std::env::var("HOME").ok()?;
+        for rel in [".local/share/Steam", ".steam/steam", ".steam/root"] {
+            let p = PathBuf::from(&home).join(rel);
+            if p.join("steamapps").is_dir() {
+                return Some(p);
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_vdf_library_folders_and_acf_manifest() {
+        let vdf = r#"
+        "libraryfolders"
+        {
+            "0"
+            {
+                "path"      "C:\\Program Files (x86)\\Steam"
+            }
+            "1"
+            {
+                "path"      "D:\\SteamLibrary"
+            }
+        }
+        "#;
+        let libs = parse_library_folders_vdf(vdf);
+        assert_eq!(libs.len(), 2);
+        assert_eq!(libs[0], PathBuf::from("C:\\Program Files (x86)\\Steam"));
+        assert_eq!(libs[1], PathBuf::from("D:\\SteamLibrary"));
+
+        let acf = r#"
+        "AppState"
+        {
+            "appid"         "367520"
+            "name"          "Hollow Knight"
+            "StateFlags"    "4"
+            "installdir"    "Hollow Knight"
+            "SizeOnDisk"    "7845234688"
+        }
+        "#;
+        let manifest = parse_app_manifest_acf(acf).expect("parse acf");
+        assert_eq!(manifest.app_id, "367520");
+        assert_eq!(manifest.name, "Hollow Knight");
+        assert_eq!(manifest.size_on_disk, 7_845_234_688);
+        assert!(is_playable_steam_manifest(&manifest));
+
+        let redist = SteamManifest {
+            app_id: "228980".to_string(),
+            name: "Steamworks Common Redistributables".to_string(),
+            install_dir: "Steamworks Shared".to_string(),
+            size_on_disk: 100,
+            state_flags: Some(4),
+        };
+        assert!(!is_playable_steam_manifest(&redist));
+    }
+}
