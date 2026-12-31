@@ -1,6 +1,7 @@
 pub mod epic;
 pub mod other_launchers;
 pub mod steam;
+pub mod steam_api;
 
 use std::collections::HashMap;
 
