@@ -1,4 +1,5 @@
 pub mod collections;
+pub mod downloads;
 pub mod emulators;
 pub mod games;
 pub mod playtime_analytics;
