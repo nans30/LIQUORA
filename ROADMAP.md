@@ -25,12 +25,12 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Custom context menu on game cards (Play, Favorite, Collection, Details, Edit Artwork, Hide, Delete)
 
 ### Phase 3: Local Game Detection & Game Launching
-- [ ] Manual `.exe` import & drag-and-drop onto Library
-- [ ] Automated folder scanner (`notify` watcher + recursive executable heuristics)
-- [ ] Duplicate game detection & merge/ignore flow
-- [ ] Missing/uninstalled game detection
-- [ ] Game launcher engine (direct executable, custom launch arguments, working directory, platform URI schemes)
-- [ ] Emulator & ROM profile launching support
+- [x] Manual `.exe` import & drag-and-drop onto Library
+- [x] Automated folder scanner (`notify` watcher + recursive executable heuristics)
+- [x] Duplicate game detection & skip/review flow
+- [x] Missing/uninstalled game detection & auto-restore verification
+- [x] Game launcher engine (direct executable, custom launch arguments, working directory, platform URI schemes)
+- [x] Emulator & ROM profile launching support
 
 ### Phase 4: Playtime Tracker (`INK Pulse` Engine)
 - [ ] Rust process monitor detecting running games (including games launched outside LIQUORA)

@@ -5,6 +5,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 3: Local Game Detection and Game Launching (2026-12-31)
+
+#### Added
+- SQLite migration `0002_emulator_profiles.sql` adding `emulator_profiles` table plus `emulator_profile_id`, `rom_path`, and `launch_uri` columns on `games`.
+- Recursive local game folder scanner (`services::scanner`) with smart executable heuristics (excludes uninstallers, crash handlers, redistributables, and updaters; ranks main game binaries; calculates install folder size; detects duplicates against SQLite).
+- Live event-driven filesystem directory watcher (`services::watcher` powered by `notify`) emitting `liquora://scan-dir-changed` without polling.
+- Missing game installation verifier (`services::verifier`) detecting removed executables/ROMs (`installed` -> `missing`) and automatically restoring status if files return.
+- Unified launcher engine (`services::launcher`) supporting direct executables with quoted arguments & working directories, Emulator + ROM `{rom}` template expansion, and official platform URI schemes (`steam://`, `com.epicgames.launcher://`, `uplay://`, `goggalaxy://`, `origin://`, `xbox://`).
+- Native OS drag-and-drop `.exe` and folder import onto LIQUORA (`onDragDropEvent`), `ScanImportModal`, and `GameDirectoriesPanel` / `EmulatorsPanel` in Settings.
+
 ### Phase 2: Sidebar, Home, Library, and Game Details (2026-12-31)
 
 #### Added
