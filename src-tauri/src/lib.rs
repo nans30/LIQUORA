@@ -9,6 +9,7 @@ pub mod state;
 use tauri::Manager;
 use tracing::{error, info};
 
+use crate::db::queries::scan_dirs;
 use crate::state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -35,6 +36,10 @@ pub fn run() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_title("LIQUORA");
+            }
+            let state = app.state::<AppState>();
+            if let Ok(dirs) = state.db.with_conn(scan_dirs::list_scan_directories) {
+                state.watcher.sync_watches(app.handle().clone(), &dirs);
             }
             Ok(())
         })
@@ -65,6 +70,19 @@ pub fn run() {
             commands::collections::rename_collection,
             commands::collections::delete_collection,
             commands::collections::set_game_collections,
+            commands::scanner::list_scan_directories,
+            commands::scanner::add_scan_directory,
+            commands::scanner::toggle_scan_directory,
+            commands::scanner::delete_scan_directory,
+            commands::scanner::scan_single_directory,
+            commands::scanner::scan_all_directories,
+            commands::scanner::import_detected_games,
+            commands::scanner::import_executable_paths,
+            commands::scanner::verify_library_installations,
+            commands::emulators::list_emulator_profiles,
+            commands::emulators::create_emulator_profile,
+            commands::emulators::update_emulator_profile,
+            commands::emulators::delete_emulator_profile,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");
