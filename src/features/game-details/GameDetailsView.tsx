@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import {
   BackIcon,
   CollectionIcon,
+  DownloadIcon,
   EditIcon,
   EyeOffIcon,
   FolderOpenIcon,
   ImageIcon,
   PlayIcon,
+  SearchIcon,
   StarIcon,
   TrashIcon,
   TrophyIcon,
@@ -63,6 +65,8 @@ interface GameDetailsViewProps {
   onAddMedia: (input: UpsertMediaInput) => Promise<void>;
   onDeleteMedia: (gameId: string, mediaId: string) => Promise<void>;
   onOpenCollections: () => void;
+  onOpenManualMatch?: (game: GameDetail) => void;
+  onQueueMetadata?: (game: GameDetail) => void;
   onRetry: () => void;
 }
 
@@ -85,6 +89,8 @@ export function GameDetailsView({
   onAddMedia,
   onDeleteMedia,
   onOpenCollections,
+  onOpenManualMatch,
+  onQueueMetadata,
   onRetry,
 }: GameDetailsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
@@ -198,6 +204,26 @@ export function GameDetailsView({
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenManualMatch ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<SearchIcon className="w-3.5 h-3.5" />}
+              onClick={() => onOpenManualMatch(game)}
+            >
+              Match Metadata
+            </Button>
+          ) : null}
+          {onQueueMetadata ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<DownloadIcon className="w-3.5 h-3.5" />}
+              onClick={() => onQueueMetadata(game)}
+            >
+              Fetch Metadata
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"

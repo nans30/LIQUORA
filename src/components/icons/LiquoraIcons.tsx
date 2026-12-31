@@ -46,6 +46,15 @@ export function PulseIcon(props: IconProps) {
   );
 }
 
+export function DownloadIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M10 3v9.5M6.2 9.2L10 13l3.8-3.8" />
+      <path d="M3.5 15.5h13" />
+    </BaseIcon>
+  );
+}
+
 export function CollectionIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>

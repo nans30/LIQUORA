@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   CollectionIcon,
   DesignSystemIcon,
+  DownloadIcon,
   HomeIcon,
   InkoEyeMark,
   LibraryIcon,
@@ -21,6 +22,7 @@ interface SidebarProps {
   collapsed: boolean;
   profile: UserProfile;
   collections: CollectionSummary[];
+  activeDownloadsCount?: number;
   onSelectSection: (section: NavSection) => void;
   onSelectCollection: (collectionId: string) => void;
   onCreateCollection: () => void;
@@ -31,6 +33,7 @@ interface NavItemDef {
   id: NavSection;
   label: string;
   icon: ReactNode;
+  badge?: number;
 }
 
 export function Sidebar({
@@ -40,6 +43,7 @@ export function Sidebar({
   collapsed,
   profile,
   collections,
+  activeDownloadsCount = 0,
   onSelectSection,
   onSelectCollection,
   onCreateCollection,
@@ -49,6 +53,12 @@ export function Sidebar({
     { id: "home", label: dict.nav.home, icon: <HomeIcon className="w-4 h-4 shrink-0" /> },
     { id: "library", label: dict.nav.library, icon: <LibraryIcon className="w-4 h-4 shrink-0" /> },
     { id: "playtime", label: dict.nav.playtime, icon: <PulseIcon className="w-4 h-4 shrink-0" /> },
+    {
+      id: "downloads",
+      label: dict.nav.downloads,
+      icon: <DownloadIcon className="w-4 h-4 shrink-0" />,
+      badge: activeDownloadsCount > 0 ? activeDownloadsCount : undefined,
+    },
     { id: "profile", label: dict.nav.profile, icon: <PassportIcon className="w-4 h-4 shrink-0" /> },
   ];
 
@@ -93,7 +103,18 @@ export function Sidebar({
           />
         ) : null}
         <span className={active ? "text-[#00E5FF]" : ""}>{item.icon}</span>
-        {!collapsed ? <span className="text-sm truncate">{item.label}</span> : null}
+        {!collapsed ? <span className="text-sm truncate flex-1 text-left">{item.label}</span> : null}
+        {!collapsed && item.badge ? (
+          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#00E5FF]/15 border border-[#00E5FF]/40 font-mono text-[10px] font-semibold text-[#00E5FF] tabular-nums">
+            {item.badge}
+          </span>
+        ) : null}
+        {collapsed && item.badge ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[#00E5FF]"
+          />
+        ) : null}
       </button>
     );
   };

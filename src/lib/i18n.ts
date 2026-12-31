@@ -9,6 +9,7 @@ export interface Dictionary {
     home: string;
     library: string;
     playtime: string;
+    downloads: string;
     profile: string;
     designSystem: string;
     settings: string;
@@ -157,6 +158,7 @@ const EN: Dictionary = {
     home: "Home",
     library: "Library",
     playtime: "INK Pulse",
+    downloads: "Downloads",
     profile: "INK Passport",
     designSystem: "Design System",
     settings: "Settings",
@@ -308,6 +310,7 @@ const ID: Dictionary = {
     home: "Beranda",
     library: "Perpustakaan",
     playtime: "INK Pulse",
+    downloads: "Unduhan",
     profile: "INK Passport",
     designSystem: "Sistem Desain",
     settings: "Pengaturan",

@@ -58,6 +58,8 @@ interface LibraryViewProps {
   onToggleHidden: (game: GameCardItem) => void;
   onDeleteGame: (id: string) => Promise<void>;
   onOpenAssignCollections: (game: GameCardItem) => void;
+  onOpenManualMatch?: (game: GameCardItem) => void;
+  onQueueMetadata?: (game: GameCardItem) => void;
   onDeleteCollection: (id: string) => Promise<void>;
   onHoverGame: (game: GameCardItem) => void;
   onRetry: () => void;
@@ -87,6 +89,8 @@ export function LibraryView({
   onToggleHidden,
   onDeleteGame,
   onOpenAssignCollections,
+  onOpenManualMatch,
+  onQueueMetadata,
   onDeleteCollection,
   onHoverGame,
   onRetry,
@@ -195,6 +199,24 @@ export function LibraryView({
           label: dict.library.manageCollections,
           onSelect: () => onOpenAssignCollections(contextMenu.game!),
         },
+        ...(onOpenManualMatch
+          ? [
+              {
+                id: "manual-match",
+                label: "Match Metadata...",
+                onSelect: () => onOpenManualMatch(contextMenu.game!),
+              },
+            ]
+          : []),
+        ...(onQueueMetadata
+          ? [
+              {
+                id: "fetch-metadata",
+                label: "Fetch Metadata & Art",
+                onSelect: () => onQueueMetadata(contextMenu.game!),
+              },
+            ]
+          : []),
         {
           id: "hide",
           label: contextMenu.game.isHidden ? dict.details.unhide : dict.details.hide,

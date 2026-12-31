@@ -6,7 +6,9 @@ import { TitleBar } from "@/components/layout/TitleBar";
 import { ToastViewport } from "@/components/ui/AchievementToast";
 import { ErrorState, LoadingState } from "@/components/ui/StateView";
 import { DesignSystemView } from "@/features/design-system/DesignSystemView";
+import { DownloadsView } from "@/features/downloads/DownloadsView";
 import { GameDetailsView } from "@/features/game-details/GameDetailsView";
+import { ManualMatchModal } from "@/features/game-details/ManualMatchModal";
 import { HomeView } from "@/features/home/HomeView";
 import { AddGameModal } from "@/features/library/AddGameModal";
 import {
@@ -22,12 +24,14 @@ import { SettingsView } from "@/features/settings/SettingsView";
 import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
+  subscribeDownloadsUpdated,
   subscribeDragDrop,
   subscribePlaytimeUpdated,
   subscribeScanDirChanged,
   toggleFullscreenWindow,
 } from "@/lib/ipc";
 import { useAppStore } from "@/stores/appStore";
+import { useDownloadsStore } from "@/stores/downloadsStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlaytimeStore } from "@/stores/playtimeStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -111,6 +115,20 @@ export function App() {
   const importPlatformHours = usePlaytimeStore((s) => s.importPlatformHours);
   const stopActiveSession = usePlaytimeStore((s) => s.stopActiveSession);
 
+  const downloadsOverview = useDownloadsStore((s) => s.overview);
+  const downloadsLoading = useDownloadsStore((s) => s.loading);
+  const downloadsError = useDownloadsStore((s) => s.error);
+  const loadDownloads = useDownloadsStore((s) => s.loadOverview);
+  const enqueueGameDownload = useDownloadsStore((s) => s.enqueueGame);
+  const enqueueMissingBatch = useDownloadsStore((s) => s.enqueueMissingBatch);
+  const pauseDownloadsQueue = useDownloadsStore((s) => s.pauseQueue);
+  const resumeDownloadsQueue = useDownloadsStore((s) => s.resumeQueue);
+  const pauseDownloadJob = useDownloadsStore((s) => s.pauseJob);
+  const resumeDownloadJob = useDownloadsStore((s) => s.resumeJob);
+  const cancelDownloadJob = useDownloadsStore((s) => s.cancelJob);
+  const retryDownloadJob = useDownloadsStore((s) => s.retryJob);
+  const clearDownloadHistory = useDownloadsStore((s) => s.clearHistory);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
@@ -120,6 +138,10 @@ export function App() {
   const [verifyingFiles, setVerifyingFiles] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [createCollectionOpen, setCreateCollectionOpen] = useState(false);
+  const [manualMatchTarget, setManualMatchTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [assignModalTarget, setAssignModalTarget] = useState<{
     id: string;
     title: string;
@@ -142,6 +164,7 @@ export function App() {
       loadEmulatorProfiles(),
       loadAnalytics(),
       refreshActiveSessions(),
+      loadDownloads(),
     ]);
     void checkBootRecovery().then((report) => {
       if (report.recoveredCount > 0) {
@@ -161,6 +184,7 @@ export function App() {
     loadEmulatorProfiles,
     loadAnalytics,
     refreshActiveSessions,
+    loadDownloads,
     checkBootRecovery,
     pushToast,
   ]);
@@ -170,6 +194,7 @@ export function App() {
     let disposeDrag: (() => void) | null = null;
     let disposeWatch: (() => void) | null = null;
     let disposePlaytime: (() => void) | null = null;
+    let disposeDownloads: (() => void) | null = null;
 
     void subscribeDragDrop({
       onEnter: () => setDragActive(true),
@@ -248,10 +273,22 @@ export function App() {
       disposePlaytime = fn;
     });
 
+    void subscribeDownloadsUpdated(() => {
+      void loadDownloads();
+      void loadLibrary();
+      void loadHome();
+      if (selectedGameDetail?.id) {
+        void openGameDetail(selectedGameDetail.id);
+      }
+    }).then((fn) => {
+      disposeDownloads = fn;
+    });
+
     return () => {
       disposeDrag?.();
       disposeWatch?.();
       disposePlaytime?.();
+      disposeDownloads?.();
     };
   }, [
     bootstrapped,
@@ -260,6 +297,7 @@ export function App() {
     setActiveSection,
     refreshActiveSessions,
     loadAnalytics,
+    loadDownloads,
     loadHome,
     loadLibrary,
     openGameDetail,
@@ -323,6 +361,24 @@ export function App() {
     }
   };
 
+  const handleQueueMetadata = async (game: { id: string; title: string }) => {
+    try {
+      const queued = await enqueueGameDownload(game.id, "auto");
+      pushToast({
+        kind: queued ? "success" : "info",
+        title: queued
+          ? `Queued metadata download for ${game.title}`
+          : `${game.title} is already in the download queue`,
+      });
+    } catch (err) {
+      pushToast({
+        kind: "error",
+        title: "Unable to queue metadata download",
+        description: extractErrorMessage(err),
+      });
+    }
+  };
+
   const language = bootstrap?.settings.language ?? "en";
   const dict = getDictionary(language);
   const reducedMotion = bootstrap?.settings.reducedMotion ?? false;
@@ -351,6 +407,7 @@ export function App() {
             collapsed={bootstrap.settings.sidebarCollapsed}
             profile={bootstrap.profile}
             collections={collections}
+            activeDownloadsCount={downloadsOverview.activeJobs.length}
             onSelectSection={handleSelectSection}
             onSelectCollection={handleSelectCollection}
             onCreateCollection={() => setCreateCollectionOpen(true)}
@@ -473,6 +530,10 @@ export function App() {
                           collectionIds: g.collectionIds,
                         })
                       }
+                      onOpenManualMatch={(g) =>
+                        setManualMatchTarget({ id: g.id, title: g.title })
+                      }
+                      onQueueMetadata={(g) => void handleQueueMetadata(g)}
                       onDeleteCollection={async (id) => {
                         await removeCollection(id);
                         pushToast({ kind: "info", title: "Collection deleted" });
@@ -533,6 +594,10 @@ export function App() {
                           collectionIds: selectedGameDetail.collectionIds,
                         });
                       }}
+                      onOpenManualMatch={(g) =>
+                        setManualMatchTarget({ id: g.id, title: g.title })
+                      }
+                      onQueueMetadata={(g) => void handleQueueMetadata(g)}
                       onRetry={() => {
                         if (selectedGameDetail?.id) void openGameDetail(selectedGameDetail.id);
                       }}
@@ -556,6 +621,27 @@ export function App() {
                           }),
                         );
                       }}
+                    />
+                  ) : activeSection === "downloads" ? (
+                    <DownloadsView
+                      overview={downloadsOverview}
+                      loading={downloadsLoading}
+                      error={downloadsError}
+                      onRefresh={() => void loadDownloads()}
+                      onEnqueueMissing={enqueueMissingBatch}
+                      onToggleQueuePause={async () => {
+                        if (downloadsOverview.queuePaused) {
+                          await resumeDownloadsQueue();
+                        } else {
+                          await pauseDownloadsQueue();
+                        }
+                      }}
+                      onPauseJob={pauseDownloadJob}
+                      onResumeJob={resumeDownloadJob}
+                      onCancelJob={cancelDownloadJob}
+                      onRetryJob={retryDownloadJob}
+                      onClearHistory={clearDownloadHistory}
+                      onOpenGame={handleOpenGame}
                     />
                   ) : activeSection === "profile" ? (
                     <ProfileView
@@ -668,6 +754,21 @@ export function App() {
           pushToast({ kind: "success", title: `Created collection "${col.name}"` });
         }}
       />
+
+      {manualMatchTarget ? (
+        <ManualMatchModal
+          open
+          gameId={manualMatchTarget.id}
+          gameTitle={manualMatchTarget.title}
+          onClose={() => setManualMatchTarget(null)}
+          onApplied={async (updated) => {
+            await Promise.all([loadLibrary(), loadHome(), loadDownloads()]);
+            if (selectedGameDetail?.id === updated.id) {
+              await openGameDetail(updated.id);
+            }
+          }}
+        />
+      ) : null}
 
       {assignModalTarget ? (
         <AssignCollectionsModal

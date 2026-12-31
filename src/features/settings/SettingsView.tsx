@@ -19,6 +19,7 @@ import type {
 import { EmulatorsPanel } from "./EmulatorsPanel";
 import { GameDirectoriesPanel } from "./GameDirectoriesPanel";
 import { IntegrationsPanel } from "./IntegrationsPanel";
+import { MetadataProvidersPanel } from "./MetadataProvidersPanel";
 
 interface SettingsViewProps {
   dict: Dictionary;
@@ -168,6 +169,8 @@ export function SettingsView({
         onOpenPlatformSync={onOpenPlatformSync}
         onPlaytimeSynced={onPlaytimeSynced}
       />
+
+      <MetadataProvidersPanel />
 
       <GameDirectoriesPanel
         directories={scanDirectories}
