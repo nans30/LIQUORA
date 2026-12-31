@@ -98,6 +98,11 @@ pub fn run() {
             commands::playtime::get_playtime_analytics,
             commands::playtime::import_platform_playtime,
             commands::playtime::stop_tracked_session,
+            commands::platforms::detect_installed_platforms,
+            commands::platforms::import_platform_games,
+            commands::platforms::get_steam_integration_config,
+            commands::platforms::save_steam_integration_config,
+            commands::platforms::sync_official_steam_playtime,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");
