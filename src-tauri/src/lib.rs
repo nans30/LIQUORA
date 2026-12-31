@@ -6,10 +6,13 @@ pub mod models;
 pub mod services;
 pub mod state;
 
+use std::sync::Arc;
+
 use tauri::Manager;
 use tracing::{error, info};
 
 use crate::db::queries::scan_dirs;
+use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -41,6 +44,11 @@ pub fn run() {
             if let Ok(dirs) = state.db.with_conn(scan_dirs::list_scan_directories) {
                 state.watcher.sync_watches(app.handle().clone(), &dirs);
             }
+            PlaytimeTracker::spawn_background_loop(
+                Arc::clone(&state.playtime_tracker),
+                Arc::clone(&state.db),
+                app.handle().clone(),
+            );
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -83,6 +91,13 @@ pub fn run() {
             commands::emulators::create_emulator_profile,
             commands::emulators::update_emulator_profile,
             commands::emulators::delete_emulator_profile,
+            commands::playtime::get_active_sessions,
+            commands::playtime::get_boot_recovery_report,
+            commands::playtime::list_game_sessions,
+            commands::playtime::list_recent_sessions,
+            commands::playtime::get_playtime_analytics,
+            commands::playtime::import_platform_playtime,
+            commands::playtime::stop_tracked_session,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");

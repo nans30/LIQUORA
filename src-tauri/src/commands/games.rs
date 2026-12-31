@@ -95,6 +95,7 @@ pub fn delete_game_media(state: State<'_, AppState>, media_id: String) -> AppRes
 
 #[tauri::command]
 pub fn launch_game(state: State<'_, AppState>, id: String) -> AppResult<LaunchResult> {
+    state.playtime_tracker.register_liquora_launch(&id);
     state.db.with_conn(|conn| launcher::launch_game(conn, &id))
 }
 

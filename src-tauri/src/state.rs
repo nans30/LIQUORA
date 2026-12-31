@@ -1,10 +1,15 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use directories::ProjectDirs;
+use tracing::info;
 
+use crate::db::queries::sessions;
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
+use crate::models::playtime::RecoveredSessionsReport;
+use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::services::watcher::DirectoryWatcher;
 
 #[derive(Debug, Clone)]
@@ -36,9 +41,11 @@ impl AppPaths {
 }
 
 pub struct AppState {
-    pub db: Database,
+    pub db: Arc<Database>,
     pub paths: AppPaths,
     pub watcher: DirectoryWatcher,
+    pub playtime_tracker: Arc<PlaytimeTracker>,
+    pub recovered_on_boot: RecoveredSessionsReport,
     pub started_at: Instant,
     pub startup_ms: u64,
 }
@@ -50,13 +57,24 @@ impl AppState {
         crate::logging::init_logging(&paths.log_dir);
         std::fs::create_dir_all(&paths.cache_dir)?;
 
-        let db = Database::open_file(&paths.database_file)?;
+        let db = Arc::new(Database::open_file(&paths.database_file)?);
+        let recovered_on_boot = db.with_conn(sessions::recover_orphaned_sessions)?;
+        if recovered_on_boot.recovered_count > 0 {
+            info!(
+                recovered = recovered_on_boot.recovered_count,
+                seconds = recovered_on_boot.total_recovered_seconds,
+                "Recovered orphaned playtime sessions after previous crash"
+            );
+        }
+
         let startup_ms = started_at.elapsed().as_millis() as u64;
 
         Ok(Self {
             db,
             paths,
             watcher: DirectoryWatcher::new(),
+            playtime_tracker: Arc::new(PlaytimeTracker::new()),
+            recovered_on_boot,
             started_at,
             startup_ms,
         })
