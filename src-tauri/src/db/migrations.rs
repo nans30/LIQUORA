@@ -26,6 +26,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0003_playtime_heartbeats",
         sql: include_str!("../../migrations/0003_playtime_heartbeats.sql"),
     },
+    Migration {
+        version: 4,
+        name: "0004_metadata_cache",
+        sql: include_str!("../../migrations/0004_metadata_cache.sql"),
+    },
 ];
 
 pub fn run_migrations(conn: &Connection) -> AppResult<()> {
@@ -81,11 +86,11 @@ mod tests {
         run_migrations(&conn).expect("first migration run");
         run_migrations(&conn).expect("second migration run");
 
-        assert_eq!(current_schema_version(&conn).expect("version"), 3);
+        assert_eq!(current_schema_version(&conn).expect("version"), 4);
 
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
-        assert_eq!(count, 3);
+        assert_eq!(count, 4);
     }
 }
