@@ -59,6 +59,7 @@ Every opened connection applies:
 - `plugins`: Installed local achievement/metadata plugin registry.
 - `save_backups`: **INK Vault** backup ledger (archive path, SHA-256 hash, byte size, timestamp).
 - `emulator_profiles` (`0002_emulator_profiles.sql`): Reusable emulator definitions (`name`, `executable_path`, `default_args_template` with `{rom}` expansion, `rom_extensions_json`, `working_dir`) linked to `games.emulator_profile_id`, `games.rom_path`, and `games.launch_uri`.
+- `play_sessions` (`0003_playtime_heartbeats.sql`): Adds `heartbeat_at`, `process_id`, `exit_code`, and `idx_play_sessions_single_open` (database-level anti-double-counting guard) powering the background `PlaytimeTracker` (`sysinfo`) and automatic crash recovery on boot.
 
 ## 3. Rust Module Boundaries
 

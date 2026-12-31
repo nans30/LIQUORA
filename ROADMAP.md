@@ -33,11 +33,12 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Emulator & ROM profile launching support
 
 ### Phase 4: Playtime Tracker (`INK Pulse` Engine)
-- [ ] Rust process monitor detecting running games (including games launched outside LIQUORA)
-- [ ] Launcher process exclusion list (prevent Steam/Epic/EA/Ubisoft launcher counting)
-- [ ] Session start/end recording, crash detection, and post-crash session recovery
-- [ ] Double-counting prevention and session history storage
-- [ ] Separation of local tracked playtime vs. official platform playtime
+- [x] Rust process monitor detecting running games (including games launched outside LIQUORA)
+- [x] Launcher process exclusion list (prevent Steam/Epic/EA/Ubisoft/GOG launcher counting)
+- [x] Session start/end recording, crash detection, and post-crash session recovery (heartbeats)
+- [x] Double-counting prevention and session history storage
+- [x] Daily, weekly, monthly, and yearly playtime analytics charts (`INK Pulse`)
+- [x] Separation of local tracked playtime vs. official platform playtime (with import dialog)
 
 ### Phase 5: Steam & Epic Games Integration (plus Multi-Platform Detectors)
 - [ ] Steam local library manifest parser (`libraryfolders.vdf`, `appmanifest_*.acf`)

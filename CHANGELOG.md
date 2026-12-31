@@ -5,6 +5,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 4: Playtime Tracker and INK Pulse Engine (2026-12-31)
+
+#### Added
+- Cross-platform low-overhead process monitoring via `sysinfo` (minimal `system` feature set).
+- SQLite migration `0003_playtime_heartbeats.sql` adding `heartbeat_at`, `process_id`, `exit_code`, and a unique partial index (`idx_play_sessions_single_open`) enforcing single active session per game at database level.
+- Playtime session repository (`db::queries::sessions`) with idempotent session start, 15s heartbeats, anti-double-counting finalization, and automatic post-crash orphan session recovery on startup.
+- Period analytics & platform import repository (`db::queries::playtime_analytics`) aggregating daily (14d), weekly (12w), monthly (12m), and yearly (5y) buckets while strictly separating `local_playtime_seconds` from `platform_playtime_seconds`.
+- Launcher process exclusion filter and path/install-dir matcher (`services::process_matcher`) blocking Steam, Epic, EA, Ubisoft, GOG, Xbox, Battle.net, Riot, anti-cheat, and crash-handler binaries from being counted as gameplay.
+- Background async Rust `PlaytimeTracker` (`services::playtime_tracker`) detecting games launched both inside and outside LIQUORA, applying splash-screen exit grace, flagging rapid crashes, and emitting live `liquora://playtime-updated` events.
+- **INK Pulse** frontend (`PlaytimeView`, `LiveSessionPill` in TitleBar, per-game Session History and Official Platform Playtime Import modal in Game Details).
+
 ### Phase 3: Local Game Detection and Game Launching (2026-12-31)
 
 #### Added
