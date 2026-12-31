@@ -35,6 +35,7 @@ import {
 import { useToastStore } from "@/stores/toastStore";
 import type {
   CollectionSummary,
+  EmulatorProfile,
   GameDetail,
   RequirementSpec,
   UpdateGameInput,
@@ -46,6 +47,7 @@ interface GameDetailsViewProps {
   dict: Dictionary;
   game: GameDetail | null;
   collections: CollectionSummary[];
+  emulatorProfiles: EmulatorProfile[];
   loading: boolean;
   error: string | null;
   onBack: () => void;
@@ -65,6 +67,7 @@ export function GameDetailsView({
   dict,
   game,
   collections,
+  emulatorProfiles,
   loading,
   error,
   onBack,
@@ -487,9 +490,29 @@ export function GameDetailsView({
               />
               <MetaRow label={dict.details.version} value={game.gameVersion ?? "-"} />
               <MetaRow label={dict.details.launchArgs} value={game.launchArgs ?? "None"} mono />
+              {game.launchUri ? (
+                <MetaRow label="Launch URI" value={game.launchUri} mono />
+              ) : null}
+              {game.emulatorProfileId ? (
+                <MetaRow
+                  label="Emulator"
+                  value={
+                    emulatorProfiles.find((e) => e.id === game.emulatorProfileId)?.name ??
+                    game.emulatorProfileId
+                  }
+                />
+              ) : null}
             </dl>
 
             <div className="pt-2 space-y-3">
+              {game.romPath ? (
+                <PathBox
+                  label="ROM Image"
+                  value={game.romPath}
+                  actionLabel={dict.details.openFolder}
+                  onOpen={() => void handleOpenFolder(game.romPath)}
+                />
+              ) : null}
               <PathBox
                 label={dict.details.installLocation}
                 value={game.installDir ?? game.executablePath}
@@ -535,6 +558,7 @@ export function GameDetailsView({
       <EditGameModal
         open={editOpen}
         game={game}
+        emulatorProfiles={emulatorProfiles}
         onClose={() => setEditOpen(false)}
         onSave={onSaveGame}
       />

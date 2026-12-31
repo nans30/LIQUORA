@@ -8,26 +8,46 @@ import type { Dictionary } from "@/lib/i18n";
 import { useToastStore } from "@/stores/toastStore";
 import type {
   AppSettings,
+  CreateEmulatorProfileInput,
+  EmulatorProfile,
+  GamePlatform,
   LanguageCode,
   NotificationPosition,
+  ScanDirectory,
   SystemHealth,
 } from "@/types/ipc";
+import { EmulatorsPanel } from "./EmulatorsPanel";
+import { GameDirectoriesPanel } from "./GameDirectoriesPanel";
 
 interface SettingsViewProps {
   dict: Dictionary;
   settings: AppSettings;
   health: SystemHealth;
+  scanDirectories: ScanDirectory[];
+  emulatorProfiles: EmulatorProfile[];
   onUpdateSetting: <K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K],
   ) => Promise<void>;
+  onAddScanDirectory: (path: string, platformHint: GamePlatform, recursive: boolean) => Promise<void>;
+  onToggleScanDirectory: (id: string, enabled: boolean) => Promise<void>;
+  onDeleteScanDirectory: (id: string) => Promise<void>;
+  onCreateEmulatorProfile: (input: CreateEmulatorProfileInput) => Promise<void>;
+  onDeleteEmulatorProfile: (id: string) => Promise<void>;
 }
 
 export function SettingsView({
   dict,
   settings,
   health,
+  scanDirectories,
+  emulatorProfiles,
   onUpdateSetting,
+  onAddScanDirectory,
+  onToggleScanDirectory,
+  onDeleteScanDirectory,
+  onCreateEmulatorProfile,
+  onDeleteEmulatorProfile,
 }: SettingsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
 
@@ -138,6 +158,19 @@ export function SettingsView({
           />
         </div>
       </Surface>
+
+      <GameDirectoriesPanel
+        directories={scanDirectories}
+        onAdd={onAddScanDirectory}
+        onToggle={onToggleScanDirectory}
+        onDelete={onDeleteScanDirectory}
+      />
+
+      <EmulatorsPanel
+        profiles={emulatorProfiles}
+        onCreate={onCreateEmulatorProfile}
+        onDelete={onDeleteEmulatorProfile}
+      />
 
       <Surface variant="recessed" padding="lg" className="space-y-3">
         <div className="flex items-center justify-between gap-2">

@@ -52,6 +52,7 @@ export function App() {
   const filterOptions = useLibraryStore((s) => s.filterOptions);
   const collections = useLibraryStore((s) => s.collections);
   const scanDirectories = useLibraryStore((s) => s.scanDirectories);
+  const emulatorProfiles = useLibraryStore((s) => s.emulatorProfiles);
   const query = useLibraryStore((s) => s.query);
   const viewMode = useLibraryStore((s) => s.viewMode);
   const selectedGameDetail = useLibraryStore((s) => s.selectedGameDetail);
@@ -81,11 +82,14 @@ export function App() {
   const assignGameCollections = useLibraryStore((s) => s.assignGameCollections);
   const loadScanDirectories = useLibraryStore((s) => s.loadScanDirectories);
   const addScanDir = useLibraryStore((s) => s.addScanDir);
+  const toggleScanDir = useLibraryStore((s) => s.toggleScanDir);
   const removeScanDir = useLibraryStore((s) => s.removeScanDir);
   const importCandidates = useLibraryStore((s) => s.importCandidates);
   const importExePaths = useLibraryStore((s) => s.importExePaths);
   const verifyInstallations = useLibraryStore((s) => s.verifyInstallations);
   const loadEmulatorProfiles = useLibraryStore((s) => s.loadEmulatorProfiles);
+  const addEmulatorProfile = useLibraryStore((s) => s.addEmulatorProfile);
+  const removeEmulatorProfile = useLibraryStore((s) => s.removeEmulatorProfile);
 
   const pushToast = useToastStore((s) => s.pushToast);
 
@@ -395,6 +399,7 @@ export function App() {
                       dict={dict}
                       game={selectedGameDetail}
                       collections={collections}
+                      emulatorProfiles={emulatorProfiles}
                       loading={detailLoading}
                       error={detailError}
                       onBack={() => setActiveSection("library")}
@@ -455,7 +460,18 @@ export function App() {
                       dict={dict}
                       settings={bootstrap.settings}
                       health={bootstrap.health}
+                      scanDirectories={scanDirectories}
+                      emulatorProfiles={emulatorProfiles}
                       onUpdateSetting={setSetting}
+                      onAddScanDirectory={async (path, hint, recursive) => {
+                        await addScanDir(path, hint, recursive);
+                      }}
+                      onToggleScanDirectory={toggleScanDir}
+                      onDeleteScanDirectory={removeScanDir}
+                      onCreateEmulatorProfile={async (input) => {
+                        await addEmulatorProfile(input);
+                      }}
+                      onDeleteEmulatorProfile={removeEmulatorProfile}
                     />
                   )}
                 </motion.div>
@@ -467,6 +483,7 @@ export function App() {
 
       <AddGameModal
         open={addGameOpen}
+        emulatorProfiles={emulatorProfiles}
         onClose={() => setAddGameOpen(false)}
         onSubmit={async (input) => {
           const created = await addGame(input);

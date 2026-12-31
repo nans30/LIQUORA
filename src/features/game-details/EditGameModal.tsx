@@ -9,8 +9,9 @@ import {
   PLATFORM_LABELS,
   STATUS_LABELS,
 } from "@/lib/format";
-import { isTauriRuntime, pickDirectory, pickExecutableFile } from "@/lib/ipc";
+import { isTauriRuntime, pickDirectory, pickExecutableFile, pickRomFile } from "@/lib/ipc";
 import type {
+  EmulatorProfile,
   GameDetail,
   GamePlatform,
   GameStatus,
@@ -21,11 +22,18 @@ import type {
 interface EditGameModalProps {
   open: boolean;
   game: GameDetail;
+  emulatorProfiles: EmulatorProfile[];
   onClose: () => void;
   onSave: (input: UpdateGameInput) => Promise<void>;
 }
 
-export function EditGameModal({ open, game, onClose, onSave }: EditGameModalProps) {
+export function EditGameModal({
+  open,
+  game,
+  emulatorProfiles,
+  onClose,
+  onSave,
+}: EditGameModalProps) {
   const [title, setTitle] = useState(game.title);
   const [platform, setPlatform] = useState<GamePlatform>(game.platform);
   const [status, setStatus] = useState<GameStatus>(game.status);
@@ -34,6 +42,9 @@ export function EditGameModal({ open, game, onClose, onSave }: EditGameModalProp
   const [installDir, setInstallDir] = useState(game.installDir ?? "");
   const [workingDir, setWorkingDir] = useState(game.workingDir ?? "");
   const [launchArgs, setLaunchArgs] = useState(game.launchArgs ?? "");
+  const [emulatorProfileId, setEmulatorProfileId] = useState(game.emulatorProfileId ?? "");
+  const [romPath, setRomPath] = useState(game.romPath ?? "");
+  const [launchUri, setLaunchUri] = useState(game.launchUri ?? "");
   const [saveGameDir, setSaveGameDir] = useState(game.saveGameDir ?? "");
   const [developer, setDeveloper] = useState(game.developer ?? "");
   const [publisher, setPublisher] = useState(game.publisher ?? "");
@@ -71,6 +82,9 @@ export function EditGameModal({ open, game, onClose, onSave }: EditGameModalProp
     setInstallDir(game.installDir ?? "");
     setWorkingDir(game.workingDir ?? "");
     setLaunchArgs(game.launchArgs ?? "");
+    setEmulatorProfileId(game.emulatorProfileId ?? "");
+    setRomPath(game.romPath ?? "");
+    setLaunchUri(game.launchUri ?? "");
     setSaveGameDir(game.saveGameDir ?? "");
     setDeveloper(game.developer ?? "");
     setPublisher(game.publisher ?? "");
@@ -147,9 +161,9 @@ export function EditGameModal({ open, game, onClose, onSave }: EditGameModalProp
         installDir: installDir.trim() || null,
         launchArgs: launchArgs.trim() || null,
         workingDir: workingDir.trim() || null,
-        emulatorProfileId: game.emulatorProfileId,
-        romPath: game.romPath,
-        launchUri: game.launchUri,
+        emulatorProfileId: emulatorProfileId || null,
+        romPath: romPath.trim() || null,
+        launchUri: launchUri.trim() || null,
         status,
         description: description.trim() || null,
         developer: developer.trim() || null,
@@ -330,6 +344,50 @@ export function EditGameModal({ open, game, onClose, onSave }: EditGameModalProp
             value={workingDir}
             onChange={(e) => setWorkingDir(e.target.value)}
           />
+        </div>
+
+        <TextInput
+          id="edit-uri"
+          label="Platform Launch URI (optional)"
+          placeholder="steam://rungameid/367520"
+          value={launchUri}
+          onChange={(e) => setLaunchUri(e.target.value)}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <SelectField
+            id="edit-emu"
+            label="Emulator Profile (optional)"
+            value={emulatorProfileId}
+            options={[
+              { value: "", label: "None (direct executable or URI)" },
+              ...emulatorProfiles.map((e) => ({ value: e.id, label: e.name })),
+            ]}
+            onChange={(e) => setEmulatorProfileId(e.target.value)}
+          />
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <TextInput
+                id="edit-rom"
+                label="ROM Path (optional)"
+                value={romPath}
+                onChange={(e) => setRomPath(e.target.value)}
+              />
+            </div>
+            {desktop ? (
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={async () => {
+                  const emu = emulatorProfiles.find((e) => e.id === emulatorProfileId);
+                  const picked = await pickRomFile(emu?.romExtensions);
+                  if (picked) setRomPath(picked);
+                }}
+              >
+                ROM
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

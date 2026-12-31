@@ -9,22 +9,32 @@ import {
   pickDirectory,
   pickExecutableFile,
   pickImageFile,
+  pickRomFile,
 } from "@/lib/ipc";
-import type { GamePlatform, NewGameInput } from "@/types/ipc";
+import type { EmulatorProfile, GamePlatform, NewGameInput } from "@/types/ipc";
 
 interface AddGameModalProps {
   open: boolean;
+  emulatorProfiles: EmulatorProfile[];
   onClose: () => void;
   onSubmit: (input: NewGameInput) => Promise<void>;
 }
 
-export function AddGameModal({ open, onClose, onSubmit }: AddGameModalProps) {
+export function AddGameModal({
+  open,
+  emulatorProfiles,
+  onClose,
+  onSubmit,
+}: AddGameModalProps) {
   const [title, setTitle] = useState("");
   const [platform, setPlatform] = useState<GamePlatform>("local");
   const [platformAppId, setPlatformAppId] = useState("");
   const [executablePath, setExecutablePath] = useState("");
   const [installDir, setInstallDir] = useState("");
   const [launchArgs, setLaunchArgs] = useState("");
+  const [emulatorProfileId, setEmulatorProfileId] = useState("");
+  const [romPath, setRomPath] = useState("");
+  const [launchUri, setLaunchUri] = useState("");
   const [developer, setDeveloper] = useState("");
   const [publisher, setPublisher] = useState("");
   const [releaseYear, setReleaseYear] = useState("");
@@ -45,6 +55,9 @@ export function AddGameModal({ open, onClose, onSubmit }: AddGameModalProps) {
     setExecutablePath("");
     setInstallDir("");
     setLaunchArgs("");
+    setEmulatorProfileId("");
+    setRomPath("");
+    setLaunchUri("");
     setDeveloper("");
     setPublisher("");
     setReleaseYear("");
@@ -99,6 +112,9 @@ export function AddGameModal({ open, onClose, onSubmit }: AddGameModalProps) {
         executablePath: executablePath.trim() || null,
         installDir: installDir.trim() || null,
         launchArgs: launchArgs.trim() || null,
+        emulatorProfileId: emulatorProfileId || null,
+        romPath: romPath.trim() || null,
+        launchUri: launchUri.trim() || null,
         developer: developer.trim() || null,
         publisher: publisher.trim() || null,
         releaseYear: parsedYear,
@@ -219,6 +235,59 @@ export function AddGameModal({ open, onClose, onSubmit }: AddGameModalProps) {
             </Button>
           ) : null}
         </div>
+
+        {platform === "emulator" ? (
+          <div className="rounded-[6px] bg-[#121216] border border-[#8B5CF6]/35 p-3 space-y-3">
+            <SelectField
+              id="add-game-emu"
+              label="Emulator Profile"
+              value={emulatorProfileId}
+              options={[
+                { value: "", label: "Select an emulator profile (configure in Settings)" },
+                ...emulatorProfiles.map((e) => ({ value: e.id, label: e.name })),
+              ]}
+              onChange={(e) => setEmulatorProfileId(e.target.value)}
+            />
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <TextInput
+                  id="add-game-rom"
+                  label="ROM File Path"
+                  placeholder="D:\ROMs\PS2\Game.chd"
+                  value={romPath}
+                  onChange={(e) => setRomPath(e.target.value)}
+                />
+              </div>
+              {desktop ? (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={async () => {
+                    const selectedEmu = emulatorProfiles.find((e) => e.id === emulatorProfileId);
+                    const file = await pickRomFile(selectedEmu?.romExtensions);
+                    if (file) {
+                      setRomPath(file);
+                      if (!title) {
+                        const stem = (file.split(/[\\/]/).pop() ?? "").replace(/\.[^/.]+$/, "");
+                        if (stem) setTitle(stem);
+                      }
+                    }
+                  }}
+                >
+                  Browse ROM
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <TextInput
+            id="add-game-uri"
+            label="Official Launcher URI (optional)"
+            placeholder="steam://rungameid/367520 or com.epicgames.launcher://..."
+            value={launchUri}
+            onChange={(e) => setLaunchUri(e.target.value)}
+          />
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <TextInput
