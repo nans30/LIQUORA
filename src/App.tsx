@@ -15,17 +15,20 @@ import {
 } from "@/features/library/CollectionsModal";
 import { LibraryView } from "@/features/library/LibraryView";
 import { ScanImportModal } from "@/features/library/ScanImportModal";
+import { PlaytimeView } from "@/features/playtime/PlaytimeView";
 import { ProfileView } from "@/features/profile/ProfileView";
 import { SettingsView } from "@/features/settings/SettingsView";
-import { extractErrorMessage } from "@/lib/format";
+import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
   subscribeDragDrop,
+  subscribePlaytimeUpdated,
   subscribeScanDirChanged,
   toggleFullscreenWindow,
 } from "@/lib/ipc";
 import { useAppStore } from "@/stores/appStore";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { usePlaytimeStore } from "@/stores/playtimeStore";
 import { useToastStore } from "@/stores/toastStore";
 import type { GameCardItem, GameDetail, NavSection } from "@/types/ipc";
 
@@ -91,6 +94,21 @@ export function App() {
   const addEmulatorProfile = useLibraryStore((s) => s.addEmulatorProfile);
   const removeEmulatorProfile = useLibraryStore((s) => s.removeEmulatorProfile);
 
+  const activeSessions = usePlaytimeStore((s) => s.activeSessions);
+  const selectedPeriod = usePlaytimeStore((s) => s.selectedPeriod);
+  const playtimeAnalytics = usePlaytimeStore((s) => s.analytics);
+  const recentSessions = usePlaytimeStore((s) => s.recentSessions);
+  const gameSessions = usePlaytimeStore((s) => s.gameSessions);
+  const playtimeLoading = usePlaytimeStore((s) => s.loading);
+  const playtimeError = usePlaytimeStore((s) => s.error);
+  const refreshActiveSessions = usePlaytimeStore((s) => s.refreshActiveSessions);
+  const checkBootRecovery = usePlaytimeStore((s) => s.checkBootRecovery);
+  const loadAnalytics = usePlaytimeStore((s) => s.loadAnalytics);
+  const loadGameSessions = usePlaytimeStore((s) => s.loadGameSessions);
+  const setPlaytimePeriod = usePlaytimeStore((s) => s.setPeriod);
+  const importPlatformHours = usePlaytimeStore((s) => s.importPlatformHours);
+  const stopActiveSession = usePlaytimeStore((s) => s.stopActiveSession);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
@@ -119,7 +137,18 @@ export function App() {
       loadCollections(),
       loadScanDirectories(),
       loadEmulatorProfiles(),
+      loadAnalytics(),
+      refreshActiveSessions(),
     ]);
+    void checkBootRecovery().then((report) => {
+      if (report.recoveredCount > 0) {
+        pushToast({
+          kind: "info",
+          title: `Recovered ${report.recoveredCount} session(s) after unexpected close`,
+          description: `Restored ${formatPlaytime(report.totalRecoveredSeconds)} of playtime.`,
+        });
+      }
+    });
   }, [
     bootstrapped,
     loadHome,
@@ -127,12 +156,17 @@ export function App() {
     loadCollections,
     loadScanDirectories,
     loadEmulatorProfiles,
+    loadAnalytics,
+    refreshActiveSessions,
+    checkBootRecovery,
+    pushToast,
   ]);
 
   useEffect(() => {
     if (!bootstrapped) return;
     let disposeDrag: (() => void) | null = null;
     let disposeWatch: (() => void) | null = null;
+    let disposePlaytime: (() => void) | null = null;
 
     void subscribeDragDrop({
       onEnter: () => setDragActive(true),
@@ -180,11 +214,55 @@ export function App() {
       disposeWatch = fn;
     });
 
+    void subscribePlaytimeUpdated((payload) => {
+      void refreshActiveSessions();
+      void loadAnalytics();
+      void loadHome();
+      void loadLibrary();
+      if (selectedGameDetail?.id === payload.gameId) {
+        void openGameDetail(payload.gameId);
+        void loadGameSessions(payload.gameId);
+      }
+
+      if (payload.kind === "session_started") {
+        pushToast({
+          kind: "info",
+          title: `Tracking ${payload.gameTitle}`,
+          description: "INK Pulse detected an active game process.",
+        });
+      } else if (payload.kind === "session_ended") {
+        pushToast({
+          kind: payload.crashed ? "error" : "success",
+          title: payload.crashed
+            ? `${payload.gameTitle} exited unexpectedly`
+            : `Recorded ${formatPlaytime(payload.durationSeconds)} for ${payload.gameTitle}`,
+          description: payload.crashed
+            ? `Session flagged as crashed (${formatPlaytime(payload.durationSeconds)}).`
+            : "Saved to local SQLite play_sessions.",
+        });
+      }
+    }).then((fn) => {
+      disposePlaytime = fn;
+    });
+
     return () => {
       disposeDrag?.();
       disposeWatch?.();
+      disposePlaytime?.();
     };
-  }, [bootstrapped, importExePaths, pushToast, setActiveSection]);
+  }, [
+    bootstrapped,
+    importExePaths,
+    pushToast,
+    setActiveSection,
+    refreshActiveSessions,
+    loadAnalytics,
+    loadHome,
+    loadLibrary,
+    openGameDetail,
+    loadGameSessions,
+    selectedGameDetail?.id,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -221,6 +299,7 @@ export function App() {
 
   const handleOpenGame = (id: string) => {
     void openGameDetail(id);
+    void loadGameSessions(id);
     setActiveSection("game-details");
   };
 
@@ -253,6 +332,11 @@ export function App() {
         dict={dict}
         journalMode={bootstrap?.health.journalMode ?? ""}
         schemaVersion={bootstrap?.health.schemaVersion ?? 1}
+        activeSessions={activeSessions}
+        onOpenPlaytime={() => {
+          void loadAnalytics();
+          setActiveSection("playtime");
+        }}
       />
 
       <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
@@ -400,6 +484,7 @@ export function App() {
                       game={selectedGameDetail}
                       collections={collections}
                       emulatorProfiles={emulatorProfiles}
+                      sessions={gameSessions}
                       loading={detailLoading}
                       error={detailError}
                       onBack={() => setActiveSection("library")}
@@ -425,6 +510,11 @@ export function App() {
                       onSaveNotes={async (id, notes) => {
                         await saveGameNotes(id, notes);
                       }}
+                      onImportPlatformPlaytime={async (gameId, seconds) => {
+                        await importPlatformHours(gameId, seconds);
+                        await openGameDetail(gameId);
+                        await Promise.all([loadLibrary(), loadHome()]);
+                      }}
                       onDeleteGame={async (id) => {
                         await removeGame(id);
                         pushToast({ kind: "info", title: "Game removed from library" });
@@ -441,6 +531,26 @@ export function App() {
                       }}
                       onRetry={() => {
                         if (selectedGameDetail?.id) void openGameDetail(selectedGameDetail.id);
+                      }}
+                    />
+                  ) : activeSection === "playtime" ? (
+                    <PlaytimeView
+                      activeSessions={activeSessions}
+                      selectedPeriod={selectedPeriod}
+                      analytics={playtimeAnalytics}
+                      recentSessions={recentSessions}
+                      loading={playtimeLoading}
+                      error={playtimeError}
+                      onSelectPeriod={(p) => void setPlaytimePeriod(p)}
+                      onRefresh={() => void loadAnalytics()}
+                      onOpenGame={handleOpenGame}
+                      onStopSession={(gid) => {
+                        void stopActiveSession(gid).then((secs) =>
+                          pushToast({
+                            kind: "info",
+                            title: `Stopped session (${formatPlaytime(secs)} saved)`,
+                          }),
+                        );
                       }}
                     />
                   ) : activeSection === "profile" ? (

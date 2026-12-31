@@ -7,6 +7,7 @@ import {
   LibraryIcon,
   PassportIcon,
   PlusIcon,
+  PulseIcon,
   SettingsIcon,
   SidebarToggleIcon,
 } from "@/components/icons/LiquoraIcons";
@@ -47,6 +48,7 @@ export function Sidebar({
   const mainItems: NavItemDef[] = [
     { id: "home", label: dict.nav.home, icon: <HomeIcon className="w-4 h-4 shrink-0" /> },
     { id: "library", label: dict.nav.library, icon: <LibraryIcon className="w-4 h-4 shrink-0" /> },
+    { id: "playtime", label: dict.nav.playtime, icon: <PulseIcon className="w-4 h-4 shrink-0" /> },
     { id: "profile", label: dict.nav.profile, icon: <PassportIcon className="w-4 h-4 shrink-0" /> },
   ];
 

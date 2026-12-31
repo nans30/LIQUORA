@@ -38,6 +38,14 @@ export function LibraryIcon(props: IconProps) {
   );
 }
 
+export function PulseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M2.5 10.5h3.5l2.2-5.5 3.4 10 2.2-4.5h3.7" />
+    </BaseIcon>
+  );
+}
+
 export function CollectionIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
