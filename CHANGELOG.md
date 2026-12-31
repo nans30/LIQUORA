@@ -5,6 +5,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 5: Steam, Epic Games, and Multi-Platform Launcher Integrations (2026-12-31)
+
+#### Added
+- Multi-drive **Steam** manifest parser (`services::platforms::steam`) reading `libraryfolders.vdf` and `appmanifest_*.acf`, filtering redistributables/Proton runtimes, and wiring `steam://rungameid/<appid>` launch URIs.
+- **Epic Games** manifest parser (`services::platforms::epic`) reading `.item` manifests and `LauncherInstalled.dat`, excluding Unreal Engine installs and DLC entries, and wiring `com.epicgames.launcher://apps/...` URIs.
+- **GOG Galaxy**, **Ubisoft Connect**, **EA App**, and **Xbox Game Pass** (`MicrosoftGame.config` XML) local installation detectors (`services::platforms::other_launchers`).
+- Cross-platform sync orchestrator (`services::platforms::mod`) with SQLite duplicate detection and batch import.
+- Optional **Steam Web API** official playtime importer (`services::platforms::steam_api`) importing `playtime_forever` into `platform_playtime_seconds` strictly separated from `local_playtime_seconds`.
+- `PlatformSyncModal` in Library and `IntegrationsPanel` in Settings (Accounts & Platform Integrations).
+
 ### Phase 4: Playtime Tracker and INK Pulse Engine (2026-12-31)
 
 #### Added

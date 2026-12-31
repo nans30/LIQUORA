@@ -68,6 +68,7 @@ Every opened connection applies:
 - `state.rs`: Thread-safe `AppState` holding `DbPool` (Mutex-guarded `rusqlite::Connection` behind helper methods ready to scale to `r2d2` when background workers grow in Phase 3/4), resolved `AppPaths`, and `Instant` boot timer.
 - `db/queries/*`: Pure SQL repository functions taking `&Connection` so every repository is directly unit-testable with in-memory SQLite (`Connection::open_in_memory()`).
 - `commands/*`: Thin Tauri command wrappers validating inputs, delegating to `db::queries` or services, and returning `Result<T, AppError>`.
+- `services/platforms/*`: Offline-first local launcher manifest/registry detectors (`steam`, `epic`, `gog`, `ubisoft`, `ea`, `xbox`) plus optional Steam Web API official playtime importer (`steam_api`). All platform integrations preserve official launcher URIs and authentication.
 
 ## 4. IPC Contract (Phase 1)
 

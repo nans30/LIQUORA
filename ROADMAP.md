@@ -41,10 +41,10 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Separation of local tracked playtime vs. official platform playtime (with import dialog)
 
 ### Phase 5: Steam & Epic Games Integration (plus Multi-Platform Detectors)
-- [ ] Steam local library manifest parser (`libraryfolders.vdf`, `appmanifest_*.acf`)
-- [ ] Epic Games local manifest parser (`LauncherInstalled.dat`, `.item` manifests)
-- [ ] GOG, Ubisoft Connect, EA App, and Xbox Game Pass local installation detectors
-- [ ] Platform playtime import (where officially available) while respecting official launchers & auth
+- [x] Steam local library manifest parser (`libraryfolders.vdf`, `appmanifest_*.acf`)
+- [x] Epic Games local manifest parser (`LauncherInstalled.dat`, `.item` manifests)
+- [x] GOG, Ubisoft Connect, EA App, and Xbox Game Pass local installation detectors
+- [x] Platform playtime import (optional Steam Web API `GetOwnedGames`) while respecting official launchers & auth
 
 ### Phase 6: Metadata & Artwork Manager + Downloads Queue
 - [ ] Modular metadata provider trait (`Steam Web API`, `SteamGridDB`, `IGDB`, `RAWG`, `PCGamingWiki`, `HowLongToBeat` if permitted)
