@@ -10,11 +10,18 @@ struct Migration {
     sql: &'static str,
 }
 
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "0001_initial_schema",
-    sql: include_str!("../../migrations/0001_initial_schema.sql"),
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "0001_initial_schema",
+        sql: include_str!("../../migrations/0001_initial_schema.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "0002_emulator_profiles",
+        sql: include_str!("../../migrations/0002_emulator_profiles.sql"),
+    },
+];
 
 pub fn run_migrations(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(
@@ -69,11 +76,11 @@ mod tests {
         run_migrations(&conn).expect("first migration run");
         run_migrations(&conn).expect("second migration run");
 
-        assert_eq!(current_schema_version(&conn).expect("version"), 1);
+        assert_eq!(current_schema_version(&conn).expect("version"), 2);
 
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
-        assert_eq!(count, 1);
+        assert_eq!(count, 2);
     }
 }

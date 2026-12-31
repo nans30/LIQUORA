@@ -107,6 +107,10 @@ pub fn insert_game(conn: &Connection, input: &NewGameInput) -> AppResult<GameRec
     let executable_path = normalize_opt_str(&input.executable_path);
     let install_dir = normalize_opt_str(&input.install_dir);
     let launch_args = normalize_opt_str(&input.launch_args);
+    let emulator_profile_id = normalize_opt_str(&input.emulator_profile_id);
+    let rom_path = normalize_opt_str(&input.rom_path);
+    let launch_uri = normalize_opt_str(&input.launch_uri);
+    let game_size_bytes = input.game_size_bytes.unwrap_or(0).max(0);
     let description = normalize_opt_str(&input.description);
     let developer = normalize_opt_str(&input.developer);
     let publisher = normalize_opt_str(&input.publisher);
@@ -147,13 +151,15 @@ pub fn insert_game(conn: &Connection, input: &NewGameInput) -> AppResult<GameRec
         "INSERT INTO games (
             id, title, sort_title, platform, platform_app_id,
             executable_path, install_dir, launch_args,
+            emulator_profile_id, rom_path, launch_uri, game_size_bytes,
             description, developer, publisher, release_date, release_year,
             genres_json, game_version, save_game_dir, added_at, updated_at
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5,
             ?6, ?7, ?8,
-            ?9, ?10, ?11, ?12, ?13,
-            ?14, ?15, ?16, ?17, ?17
+            ?9, ?10, ?11, ?12,
+            ?13, ?14, ?15, ?16, ?17,
+            ?18, ?19, ?20, ?21, ?21
         )",
         params![
             id,
@@ -164,6 +170,10 @@ pub fn insert_game(conn: &Connection, input: &NewGameInput) -> AppResult<GameRec
             executable_path,
             install_dir,
             launch_args,
+            emulator_profile_id,
+            rom_path,
+            launch_uri,
+            game_size_bytes,
             description,
             developer,
             publisher,
@@ -532,7 +542,8 @@ pub fn get_game_detail(conn: &Connection, id: &str) -> AppResult<GameDetail> {
     let result = conn.query_row(
         "SELECT
             id, title, platform, platform_app_id, executable_path, install_dir,
-            launch_args, working_dir, status, description, developer, publisher,
+            launch_args, working_dir, emulator_profile_id, rom_path, launch_uri,
+            status, description, developer, publisher,
             release_date, release_year, genres_json, system_requirements_json,
             game_size_bytes, game_version, save_game_dir, personal_notes,
             local_playtime_seconds, platform_playtime_seconds, last_played_at,
@@ -541,13 +552,13 @@ pub fn get_game_detail(conn: &Connection, id: &str) -> AppResult<GameDetail> {
          WHERE id = ?1",
         params![id],
         |row| {
-            let genres_raw: String = row.get(14)?;
-            let reqs_raw: Option<String> = row.get(15)?;
+            let genres_raw: String = row.get(17)?;
+            let reqs_raw: Option<String> = row.get(18)?;
             let system_requirements = reqs_raw
                 .as_deref()
                 .and_then(|raw| serde_json::from_str::<SystemRequirements>(raw).ok());
-            let local_pt: i64 = row.get(20)?;
-            let platform_pt: i64 = row.get(21)?;
+            let local_pt: i64 = row.get(23)?;
+            let platform_pt: i64 = row.get(24)?;
 
             Ok(GameDetail {
                 id: row.get(0)?,
@@ -558,26 +569,29 @@ pub fn get_game_detail(conn: &Connection, id: &str) -> AppResult<GameDetail> {
                 install_dir: row.get(5)?,
                 launch_args: row.get(6)?,
                 working_dir: row.get(7)?,
-                status: row.get(8)?,
-                description: row.get(9)?,
-                developer: row.get(10)?,
-                publisher: row.get(11)?,
-                release_date: row.get(12)?,
-                release_year: row.get(13)?,
+                emulator_profile_id: row.get(8)?,
+                rom_path: row.get(9)?,
+                launch_uri: row.get(10)?,
+                status: row.get(11)?,
+                description: row.get(12)?,
+                developer: row.get(13)?,
+                publisher: row.get(14)?,
+                release_date: row.get(15)?,
+                release_year: row.get(16)?,
                 genres: parse_genres(&genres_raw),
                 system_requirements,
-                game_size_bytes: row.get(16)?,
-                game_version: row.get(17)?,
-                save_game_dir: row.get(18)?,
-                personal_notes: row.get(19)?,
+                game_size_bytes: row.get(19)?,
+                game_version: row.get(20)?,
+                save_game_dir: row.get(21)?,
+                personal_notes: row.get(22)?,
                 local_playtime_seconds: local_pt,
                 platform_playtime_seconds: platform_pt,
                 total_playtime_seconds: local_pt + platform_pt,
-                last_played_at: row.get(22)?,
-                is_favorite: row.get::<_, i64>(23)? == 1,
-                is_hidden: row.get::<_, i64>(24)? == 1,
-                added_at: row.get(25)?,
-                updated_at: row.get(26)?,
+                last_played_at: row.get(25)?,
+                is_favorite: row.get::<_, i64>(26)? == 1,
+                is_hidden: row.get::<_, i64>(27)? == 1,
+                added_at: row.get(28)?,
+                updated_at: row.get(29)?,
                 cover_path: cover_path.clone(),
                 banner_path: banner_path.clone(),
                 logo_path: logo_path.clone(),
@@ -651,20 +665,23 @@ pub fn update_game(conn: &Connection, input: &UpdateGameInput) -> AppResult<Game
             install_dir = ?6,
             launch_args = ?7,
             working_dir = ?8,
-            status = ?9,
-            description = ?10,
-            developer = ?11,
-            publisher = ?12,
-            release_date = ?13,
-            release_year = ?14,
-            genres_json = ?15,
-            system_requirements_json = ?16,
-            game_size_bytes = COALESCE(?17, game_size_bytes),
-            game_version = ?18,
-            save_game_dir = ?19,
-            personal_notes = COALESCE(?20, personal_notes),
-            updated_at = ?21
-         WHERE id = ?22",
+            emulator_profile_id = ?9,
+            rom_path = ?10,
+            launch_uri = ?11,
+            status = ?12,
+            description = ?13,
+            developer = ?14,
+            publisher = ?15,
+            release_date = ?16,
+            release_year = ?17,
+            genres_json = ?18,
+            system_requirements_json = ?19,
+            game_size_bytes = COALESCE(?20, game_size_bytes),
+            game_version = ?21,
+            save_game_dir = ?22,
+            personal_notes = COALESCE(?23, personal_notes),
+            updated_at = ?24
+         WHERE id = ?25",
         params![
             title,
             title.to_lowercase(),
@@ -674,6 +691,9 @@ pub fn update_game(conn: &Connection, input: &UpdateGameInput) -> AppResult<Game
             normalize_opt_str(&input.install_dir),
             normalize_opt_str(&input.launch_args),
             normalize_opt_str(&input.working_dir),
+            normalize_opt_str(&input.emulator_profile_id),
+            normalize_opt_str(&input.rom_path),
+            normalize_opt_str(&input.launch_uri),
             input.status,
             normalize_opt_str(&input.description),
             normalize_opt_str(&input.developer),
@@ -1013,6 +1033,10 @@ mod tests {
             executable_path: exe.map(ToOwned::to_owned),
             install_dir: Some(format!("D:\\Games\\{title}")),
             launch_args: None,
+            emulator_profile_id: None,
+            rom_path: None,
+            launch_uri: None,
+            game_size_bytes: None,
             description: Some("Action RPG".to_string()),
             developer: Some("Team Cherry".to_string()),
             publisher: Some("Team Cherry".to_string()),
