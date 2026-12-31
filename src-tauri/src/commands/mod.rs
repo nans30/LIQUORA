@@ -3,6 +3,7 @@ pub mod collections;
 pub mod emulators;
 pub mod games;
 pub mod home;
+pub mod metadata;
 pub mod platforms;
 pub mod playtime;
 pub mod profile;

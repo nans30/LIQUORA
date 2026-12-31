@@ -9,6 +9,7 @@ use crate::db::queries::sessions;
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::models::playtime::RecoveredSessionsReport;
+use crate::services::download_manager::DownloadManager;
 use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::services::watcher::DirectoryWatcher;
 
@@ -45,6 +46,7 @@ pub struct AppState {
     pub paths: AppPaths,
     pub watcher: DirectoryWatcher,
     pub playtime_tracker: Arc<PlaytimeTracker>,
+    pub download_manager: Arc<DownloadManager>,
     pub recovered_on_boot: RecoveredSessionsReport,
     pub started_at: Instant,
     pub startup_ms: u64,
@@ -74,6 +76,7 @@ impl AppState {
             paths,
             watcher: DirectoryWatcher::new(),
             playtime_tracker: Arc::new(PlaytimeTracker::new()),
+            download_manager: Arc::new(DownloadManager::new()),
             recovered_on_boot,
             started_at,
             startup_ms,

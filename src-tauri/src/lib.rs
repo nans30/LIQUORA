@@ -12,6 +12,7 @@ use tauri::Manager;
 use tracing::{error, info};
 
 use crate::db::queries::scan_dirs;
+use crate::services::download_manager::DownloadManager;
 use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::state::AppState;
 
@@ -47,6 +48,12 @@ pub fn run() {
             PlaytimeTracker::spawn_background_loop(
                 Arc::clone(&state.playtime_tracker),
                 Arc::clone(&state.db),
+                app.handle().clone(),
+            );
+            DownloadManager::spawn_worker(
+                Arc::clone(&state.download_manager),
+                Arc::clone(&state.db),
+                state.paths.cache_dir.clone(),
                 app.handle().clone(),
             );
             Ok(())
@@ -103,6 +110,21 @@ pub fn run() {
             commands::platforms::get_steam_integration_config,
             commands::platforms::save_steam_integration_config,
             commands::platforms::sync_official_steam_playtime,
+            commands::metadata::get_metadata_providers_config,
+            commands::metadata::save_metadata_providers_config,
+            commands::metadata::clear_artwork_cache,
+            commands::metadata::search_metadata,
+            commands::metadata::apply_manual_match,
+            commands::metadata::get_downloads_overview,
+            commands::metadata::enqueue_game_metadata_download,
+            commands::metadata::enqueue_missing_metadata_batch,
+            commands::metadata::pause_downloads_queue,
+            commands::metadata::resume_downloads_queue,
+            commands::metadata::pause_download_job,
+            commands::metadata::resume_download_job,
+            commands::metadata::cancel_download_job,
+            commands::metadata::retry_download_job,
+            commands::metadata::clear_download_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");
