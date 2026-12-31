@@ -18,6 +18,7 @@ import type {
 } from "@/types/ipc";
 import { EmulatorsPanel } from "./EmulatorsPanel";
 import { GameDirectoriesPanel } from "./GameDirectoriesPanel";
+import { IntegrationsPanel } from "./IntegrationsPanel";
 
 interface SettingsViewProps {
   dict: Dictionary;
@@ -34,6 +35,8 @@ interface SettingsViewProps {
   onDeleteScanDirectory: (id: string) => Promise<void>;
   onCreateEmulatorProfile: (input: CreateEmulatorProfileInput) => Promise<void>;
   onDeleteEmulatorProfile: (id: string) => Promise<void>;
+  onOpenPlatformSync: () => void;
+  onPlaytimeSynced: () => Promise<void>;
 }
 
 export function SettingsView({
@@ -48,6 +51,8 @@ export function SettingsView({
   onDeleteScanDirectory,
   onCreateEmulatorProfile,
   onDeleteEmulatorProfile,
+  onOpenPlatformSync,
+  onPlaytimeSynced,
 }: SettingsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
 
@@ -158,6 +163,11 @@ export function SettingsView({
           />
         </div>
       </Surface>
+
+      <IntegrationsPanel
+        onOpenPlatformSync={onOpenPlatformSync}
+        onPlaytimeSynced={onPlaytimeSynced}
+      />
 
       <GameDirectoriesPanel
         directories={scanDirectories}

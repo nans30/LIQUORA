@@ -14,6 +14,7 @@ import {
   CreateCollectionModal,
 } from "@/features/library/CollectionsModal";
 import { LibraryView } from "@/features/library/LibraryView";
+import { PlatformSyncModal } from "@/features/library/PlatformSyncModal";
 import { ScanImportModal } from "@/features/library/ScanImportModal";
 import { PlaytimeView } from "@/features/playtime/PlaytimeView";
 import { ProfileView } from "@/features/profile/ProfileView";
@@ -88,6 +89,7 @@ export function App() {
   const toggleScanDir = useLibraryStore((s) => s.toggleScanDir);
   const removeScanDir = useLibraryStore((s) => s.removeScanDir);
   const importCandidates = useLibraryStore((s) => s.importCandidates);
+  const importPlatformEntries = useLibraryStore((s) => s.importPlatformEntries);
   const importExePaths = useLibraryStore((s) => s.importExePaths);
   const verifyInstallations = useLibraryStore((s) => s.verifyInstallations);
   const loadEmulatorProfiles = useLibraryStore((s) => s.loadEmulatorProfiles);
@@ -113,6 +115,7 @@ export function App() {
 
   const [addGameOpen, setAddGameOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [platformSyncOpen, setPlatformSyncOpen] = useState(false);
   const [scannerInitialDir, setScannerInitialDir] = useState<string | null>(null);
   const [verifyingFiles, setVerifyingFiles] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -419,6 +422,7 @@ export function App() {
                         setScannerInitialDir(null);
                         setScannerOpen(true);
                       }}
+                      onOpenPlatformSync={() => setPlatformSyncOpen(true)}
                       onVerifyInstallations={() => {
                         setVerifyingFiles(true);
                         void verifyInstallations()
@@ -582,6 +586,10 @@ export function App() {
                         await addEmulatorProfile(input);
                       }}
                       onDeleteEmulatorProfile={removeEmulatorProfile}
+                      onOpenPlatformSync={() => setPlatformSyncOpen(true)}
+                      onPlaytimeSynced={async () => {
+                        await Promise.all([loadLibrary(), loadHome(), loadAnalytics()]);
+                      }}
                     />
                   )}
                 </motion.div>
@@ -602,6 +610,23 @@ export function App() {
             title: `Added ${created.title}`,
             description: "Saved to local SQLite library",
           });
+        }}
+      />
+
+      <PlatformSyncModal
+        open={platformSyncOpen}
+        onClose={() => setPlatformSyncOpen(false)}
+        onImport={async (items) => {
+          const summary = await importPlatformEntries(items);
+          pushToast({
+            kind: "success",
+            title: `Imported ${summary.importedCount} platform game(s)`,
+            description:
+              summary.skippedDuplicates > 0
+                ? `${summary.skippedDuplicates} duplicate(s) skipped`
+                : undefined,
+          });
+          return summary;
         }}
       />
 

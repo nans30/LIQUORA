@@ -48,6 +48,7 @@ interface LibraryViewProps {
   onChangeViewMode: (mode: "grid" | "list") => void;
   onOpenAddGame: () => void;
   onOpenScanner: () => void;
+  onOpenPlatformSync: () => void;
   onVerifyInstallations: () => void;
   verifying: boolean;
   dragActive: boolean;
@@ -76,6 +77,7 @@ export function LibraryView({
   onChangeViewMode,
   onOpenAddGame,
   onOpenScanner,
+  onOpenPlatformSync,
   onVerifyInstallations,
   verifying,
   dragActive,
@@ -253,6 +255,14 @@ export function LibraryView({
             onClick={onVerifyInstallations}
           >
             Verify Files
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
+            onClick={onOpenPlatformSync}
+          >
+            Sync Platforms
           </Button>
           <Button
             size="sm"

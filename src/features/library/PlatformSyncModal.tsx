@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckIcon, RefreshIcon } from "@/components/icons/LiquoraIcons";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -31,14 +31,16 @@ export function PlatformSyncModal({
 
   const keyFor = (g: PlatformDetectedGame) => `${g.platform}:${g.platformAppId}`;
 
-  const runScan = async () => {
+  const runScan = useCallback(async () => {
     setScanning(true);
     setError(null);
     try {
       const res = await detectInstalledPlatforms();
       setReport(res);
       const auto = new Set(
-        res.games.filter((g) => !g.alreadyImported).map(keyFor),
+        res.games
+          .filter((g) => !g.alreadyImported)
+          .map((g) => `${g.platform}:${g.platformAppId}`),
       );
       setSelectedKeys(auto);
     } catch (err) {
@@ -46,12 +48,12 @@ export function PlatformSyncModal({
     } finally {
       setScanning(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     void runScan();
-  }, [open]);
+  }, [open, runScan]);
 
   const toggleItem = (key: string) => {
     setSelectedKeys((prev) => {
