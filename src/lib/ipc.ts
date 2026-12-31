@@ -4,6 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
+  ActiveSessionSnapshot,
   AppBootstrap,
   AppSettings,
   CollectionSummary,
@@ -16,12 +17,18 @@ import type {
   GamePlatform,
   HomeFeed,
   ImportCandidateInput,
+  ImportPlatformPlaytimeInput,
   ImportSummary,
   LaunchResult,
   LibraryFilterOptions,
   LibraryQueryInput,
   LibrarySummary,
   NewGameInput,
+  PlaySessionRecord,
+  PlaytimeAnalytics,
+  PlaytimeEventPayload,
+  PlaytimePeriod,
+  RecoveredSessionsReport,
   ScanDirectory,
   SystemHealth,
   UpdateEmulatorProfileInput,
@@ -753,6 +760,81 @@ export async function subscribeScanDirChanged(
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   return listen<{ path: string; kind: string }>("liquora://scan-dir-changed", (ev) => {
+    handler(ev.payload);
+  });
+}
+
+export async function getActiveSessions(): Promise<ActiveSessionSnapshot[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<ActiveSessionSnapshot[]>("get_active_sessions");
+}
+
+export async function getBootRecoveryReport(): Promise<RecoveredSessionsReport> {
+  if (!isTauriRuntime()) {
+    return { recoveredCount: 0, totalRecoveredSeconds: 0 };
+  }
+  return invoke<RecoveredSessionsReport>("get_boot_recovery_report");
+}
+
+export async function listGameSessions(
+  gameId: string,
+  limit = 50,
+): Promise<PlaySessionRecord[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<PlaySessionRecord[]>("list_game_sessions", { gameId, limit });
+}
+
+export async function listRecentSessions(limit = 50): Promise<PlaySessionRecord[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<PlaySessionRecord[]>("list_recent_sessions", { limit });
+}
+
+export async function getPlaytimeAnalytics(
+  period: PlaytimePeriod,
+): Promise<PlaytimeAnalytics> {
+  if (!isTauriRuntime()) {
+    return {
+      period,
+      buckets: [],
+      periodTotalSeconds: 0,
+      periodSessionsCount: 0,
+      localTotalSeconds: 0,
+      platformTotalSeconds: 0,
+      longestSessionSeconds: 0,
+      recoveredSessionsCount: 0,
+      crashedSessionsCount: 0,
+    };
+  }
+  return invoke<PlaytimeAnalytics>("get_playtime_analytics", { period });
+}
+
+export async function importPlatformPlaytime(
+  input: ImportPlatformPlaytimeInput,
+): Promise<number> {
+  if (!isTauriRuntime()) {
+    const games = readLocalGames();
+    const idx = games.findIndex((g) => g.id === input.gameId);
+    if (idx >= 0) {
+      games[idx].platformPlaytimeSeconds = input.platformPlaytimeSeconds;
+      games[idx].totalPlaytimeSeconds =
+        games[idx].localPlaytimeSeconds + input.platformPlaytimeSeconds;
+      writeLocalGames(games);
+    }
+    return input.platformPlaytimeSeconds;
+  }
+  return invoke<number>("import_platform_playtime", { input });
+}
+
+export async function stopTrackedSession(gameId: string): Promise<number> {
+  if (!isTauriRuntime()) return 0;
+  return invoke<number>("stop_tracked_session", { gameId });
+}
+
+export async function subscribePlaytimeUpdated(
+  handler: (payload: PlaytimeEventPayload) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<PlaytimeEventPayload>("liquora://playtime-updated", (ev) => {
     handler(ev.payload);
   });
 }

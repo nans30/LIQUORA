@@ -39,9 +39,12 @@ export type NavSection =
   | "home"
   | "library"
   | "game-details"
+  | "playtime"
   | "profile"
   | "design-system"
   | "settings";
+
+export type PlaytimePeriod = "daily" | "weekly" | "monthly" | "yearly";
 
 export interface SystemHealth {
   appVersion: string;
@@ -387,6 +390,73 @@ export interface UpdateEmulatorProfileInput {
   defaultArgsTemplate: string;
   romExtensions: string[];
   workingDir?: string | null;
+}
+
+export interface PlaySessionRecord {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  platform: GamePlatform;
+  startedAt: string;
+  endedAt: string | null;
+  heartbeatAt: string | null;
+  durationSeconds: number;
+  launchOrigin: "liquora" | "external" | "platform_import";
+  source: "local" | "platform_official";
+  processName: string | null;
+  processId: number | null;
+  crashed: boolean;
+  recovered: boolean;
+}
+
+export interface ActiveSessionSnapshot {
+  sessionId: string;
+  gameId: string;
+  gameTitle: string;
+  platform: GamePlatform;
+  processName: string;
+  processId: number;
+  launchOrigin: string;
+  startedAt: string;
+  elapsedSeconds: number;
+}
+
+export interface PlaytimePeriodBucket {
+  key: string;
+  label: string;
+  seconds: number;
+  sessionsCount: number;
+}
+
+export interface PlaytimeAnalytics {
+  period: PlaytimePeriod;
+  buckets: PlaytimePeriodBucket[];
+  periodTotalSeconds: number;
+  periodSessionsCount: number;
+  localTotalSeconds: number;
+  platformTotalSeconds: number;
+  longestSessionSeconds: number;
+  recoveredSessionsCount: number;
+  crashedSessionsCount: number;
+}
+
+export interface ImportPlatformPlaytimeInput {
+  gameId: string;
+  platformPlaytimeSeconds: number;
+}
+
+export interface RecoveredSessionsReport {
+  recoveredCount: number;
+  totalRecoveredSeconds: number;
+}
+
+export interface PlaytimeEventPayload {
+  kind: "session_started" | "session_ended" | string;
+  gameId: string;
+  gameTitle: string;
+  activeCount: number;
+  durationSeconds: number;
+  crashed: boolean;
 }
 
 export interface AppErrorPayload {
