@@ -21,6 +21,7 @@ pub fn ensure_default_settings(conn: &Connection) -> AppResult<()> {
         ),
         ("achievementSound", json!(defaults.achievement_sound)),
         ("inkMemoryEnabled", json!(defaults.ink_memory_enabled)),
+        ("autoBackupSaves", json!(defaults.auto_backup_saves)),
         ("autoStartWindows", json!(defaults.auto_start_windows)),
         ("backgroundTracking", json!(defaults.background_tracking)),
         ("portableMode", json!(defaults.portable_mode)),
@@ -78,6 +79,11 @@ pub fn get_settings(conn: &Connection) -> AppResult<AppSettings> {
             "inkMemoryEnabled" => {
                 if let Some(b) = val.as_bool() {
                     settings.ink_memory_enabled = b;
+                }
+            }
+            "autoBackupSaves" => {
+                if let Some(b) = val.as_bool() {
+                    settings.auto_backup_saves = b;
                 }
             }
             "autoStartWindows" => {
@@ -139,7 +145,7 @@ fn validate_setting(key: &str, value: &Value) -> AppResult<()> {
             }
         }
         "sidebarCollapsed" | "reducedMotion" | "achievementSound" | "inkMemoryEnabled"
-        | "autoStartWindows" | "backgroundTracking" | "portableMode" => {
+        | "autoBackupSaves" | "autoStartWindows" | "backgroundTracking" | "portableMode" => {
             if !value.is_boolean() {
                 return Err(AppError::Validation(format!("{key} must be a boolean")));
             }

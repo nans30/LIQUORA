@@ -25,12 +25,9 @@ impl EnvPathMap {
             .or_else(|| std::env::var("HOME").ok());
         let appdata = std::env::var("APPDATA").ok();
         let localappdata = std::env::var("LOCALAPPDATA").ok();
-        let documents = userprofile.as_ref().map(|u| {
-            Path::new(u)
-                .join("Documents")
-                .to_string_lossy()
-                .to_string()
-        });
+        let documents = userprofile
+            .as_ref()
+            .map(|u| Path::new(u).join("Documents").to_string_lossy().to_string());
         Self {
             userprofile,
             appdata,
@@ -298,7 +295,9 @@ pub fn parse_pcgw_save_templates(wikitext: &str, env: &EnvPathMap) -> Vec<String
             continue;
         }
         let os_label = parts[0].trim().to_lowercase();
-        if !os_label.contains("windows") && !os_label.contains("steam") && !os_label.contains("epic")
+        if !os_label.contains("windows")
+            && !os_label.contains("steam")
+            && !os_label.contains("epic")
         {
             continue;
         }
@@ -371,7 +370,10 @@ fn expand_pcgw_tokens(raw: &str, env: &EnvPathMap) -> Option<String> {
     if let Some(ref local) = env.localappdata {
         out = out.replace("{{p|localappdata}}", local);
         if let Some(ll) = Path::new(local).parent().map(|p| p.join("LocalLow")) {
-            out = out.replace("{{p|userprofile}}\\AppData\\LocalLow", &ll.to_string_lossy());
+            out = out.replace(
+                "{{p|userprofile}}\\AppData\\LocalLow",
+                &ll.to_string_lossy(),
+            );
         }
     }
     if let Some(ref up) = env.userprofile {

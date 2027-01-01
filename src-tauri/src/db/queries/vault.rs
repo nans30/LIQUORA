@@ -43,10 +43,7 @@ pub fn get_backup_by_id(conn: &Connection, id: &str) -> AppResult<SaveBackupReco
     }
 }
 
-pub fn list_backups(
-    conn: &Connection,
-    game_id: Option<&str>,
-) -> AppResult<Vec<SaveBackupRecord>> {
+pub fn list_backups(conn: &Connection, game_id: Option<&str>) -> AppResult<Vec<SaveBackupRecord>> {
     let map_all = |stmt: &mut rusqlite::Statement<'_>,
                    p: &[&dyn rusqlite::ToSql]|
      -> AppResult<Vec<SaveBackupRecord>> {

@@ -145,6 +145,15 @@ pub fn run() {
             commands::stats::get_gaming_statistics_overview,
             commands::stats::get_annual_rewind,
             commands::stats::get_passport_overview,
+            commands::vault::get_vault_overview,
+            commands::vault::resolve_game_save_paths,
+            commands::vault::set_game_save_dir,
+            commands::vault::create_save_backup,
+            commands::vault::verify_save_backup,
+            commands::vault::restore_save_backup,
+            commands::vault::delete_save_backup,
+            commands::vault::export_full_library,
+            commands::vault::import_full_library,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");

@@ -10,9 +10,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::db::queries::games::get_game_detail;
-use crate::db::queries::vault::{
-    delete_backup_record, get_backup_by_id, insert_backup_record,
-};
+use crate::db::queries::vault::{delete_backup_record, get_backup_by_id, insert_backup_record};
 use crate::error::{AppError, AppResult};
 use crate::models::vault::{BackupVerifyResult, RestoreBackupReport, SaveBackupRecord};
 
@@ -95,7 +93,10 @@ pub fn create_save_backup(
     )
 }
 
-pub fn verify_backup_integrity(conn: &Connection, backup_id: &str) -> AppResult<BackupVerifyResult> {
+pub fn verify_backup_integrity(
+    conn: &Connection,
+    backup_id: &str,
+) -> AppResult<BackupVerifyResult> {
     let rec = get_backup_by_id(conn, backup_id)?;
     let path = Path::new(&rec.archive_path);
     if !path.exists() {
@@ -262,7 +263,7 @@ fn extract_zip_safely(archive_path: &Path, target_path: &Path) -> AppResult<usiz
             .by_index(i)
             .map_err(|e| AppError::Internal(format!("zip entry error: {e}")))?;
 
-        let Some(safe_rel) = entry.enclosed_name().map(PathBuf::from) else {
+        let Some(safe_rel) = entry.enclosed_name() else {
             return Err(AppError::Validation(
                 "Archive contains unsafe path traversal entry; restore blocked.".to_string(),
             ));
@@ -336,8 +337,11 @@ mod tests {
         let data_dir = tmp.path().join("data");
         let save_dir = tmp.path().join("saves");
         fs::create_dir_all(save_dir.join("slot1")).expect("mkdir saves");
-        fs::write(save_dir.join("slot1").join("profile.sav"), b"LEVEL=99;GOLD=5000")
-            .expect("write save");
+        fs::write(
+            save_dir.join("slot1").join("profile.sav"),
+            b"LEVEL=99;GOLD=5000",
+        )
+        .expect("write save");
 
         let db = Database::open_in_memory().expect("db");
         let game = db
@@ -384,8 +388,11 @@ mod tests {
         assert!(verify_ok.valid);
 
         // 2. Overwrite save on disk, then restore -> safety snapshot created + original restored!
-        fs::write(save_dir.join("slot1").join("profile.sav"), b"CORRUPTED_SAVE")
-            .expect("overwrite save");
+        fs::write(
+            save_dir.join("slot1").join("profile.sav"),
+            b"CORRUPTED_SAVE",
+        )
+        .expect("overwrite save");
 
         let restore_rep = db
             .with_conn(|conn| restore_save_backup(conn, &data_dir, &backup.id))

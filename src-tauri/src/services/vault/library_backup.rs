@@ -66,7 +66,8 @@ pub fn export_full_library_to_file(
     let emulators = list_emulator_profiles(conn)?;
     let scan_directories = list_scan_directories(conn)?;
 
-    let mut id_stmt = conn.prepare("SELECT id FROM games ORDER BY sort_title COLLATE NOCASE ASC")?;
+    let mut id_stmt =
+        conn.prepare("SELECT id FROM games ORDER BY sort_title COLLATE NOCASE ASC")?;
     let game_ids: Vec<String> = id_stmt
         .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
