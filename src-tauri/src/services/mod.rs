@@ -1,4 +1,5 @@
 pub mod achievements;
+pub mod cloud_sync;
 pub mod desktop;
 pub mod download_manager;
 pub mod ink_hunt;

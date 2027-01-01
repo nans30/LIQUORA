@@ -49,10 +49,9 @@ struct LibraryBackupBundle {
     achievements_json: String,
 }
 
-pub fn export_full_library_to_file(
+pub fn export_full_library_json(
     conn: &Connection,
-    file_path: &Path,
-) -> AppResult<LibraryBackupExportReport> {
+) -> AppResult<(String, usize, usize, usize, usize)> {
     let profile = get_profile(conn)?;
     let collections: Vec<ExportedCollection> = list_collections(conn)?
         .into_iter()
@@ -84,6 +83,10 @@ pub fn export_full_library_to_file(
         .and_then(|v| v.get("items")?.as_array().map(Vec::len))
         .unwrap_or(0);
 
+    let games_count = games.len();
+    let collections_count = collections.len();
+    let emulators_count = emulators.len();
+
     let bundle = LibraryBackupBundle {
         format: LIBRARY_BACKUP_FORMAT.to_string(),
         schema_version: LIBRARY_BACKUP_VERSION,
@@ -97,6 +100,22 @@ pub fn export_full_library_to_file(
     };
 
     let serialized = serde_json::to_string_pretty(&bundle)?;
+    Ok((
+        serialized,
+        games_count,
+        collections_count,
+        emulators_count,
+        achievements_count,
+    ))
+}
+
+pub fn export_full_library_to_file(
+    conn: &Connection,
+    file_path: &Path,
+) -> AppResult<LibraryBackupExportReport> {
+    let (serialized, games_count, collections_count, emulators_count, achievements_count) =
+        export_full_library_json(conn)?;
+
     if let Some(parent) = file_path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;
@@ -106,9 +125,9 @@ pub fn export_full_library_to_file(
 
     Ok(LibraryBackupExportReport {
         file_path: file_path.to_string_lossy().to_string(),
-        games_count: bundle.games.len(),
-        collections_count: bundle.collections.len(),
-        emulators_count: bundle.emulators.len(),
+        games_count,
+        collections_count,
+        emulators_count,
         achievements_count,
         bytes_written: serialized.len(),
     })
