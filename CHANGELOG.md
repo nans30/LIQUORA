@@ -5,6 +5,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 7: Universal Achievement System — INK Trophy & INK Memory (2027-01-01)
+
+#### Added
+- SQLite migration `0005_achievements_ink_memory.sql` adding `achievement_progress` (partial progress tracking for locked achievements) and `idx_achievement_unlocks_showcased`.
+- **Rarity & XP Engine** (`services::achievements::rarity`): Bronze (>=50%, 10 XP), Silver (25-<50%, 25 XP), Gold (10-<25%, 50 XP), Diamond (1-<10%, 100 XP), Legendary (<1%, 200 XP), **INKO** (100% Perfect Mastery, 500 XP), and Unknown (0 XP), with live `user_profile.xp` and `level` synchronization.
+- **INK Trophy SQLite Repository** (`db::queries::achievements`): deduplicated definitions and unlocks, strict read-only protection on `official_steam` trophies, automatic **Perfect Game / INKO** trophy award at 100% completion, and Showcase pinning (up to 12 trophies).
+- **Steam Web API Achievement Sync** (`services::achievements::steam`): fetches `GetGlobalAchievementPercentagesForApp/v2` (zero-key), `GetSchemaForGame/v2` (cached 24h), and read-only `GetPlayerAchievements/v1`.
+- **Local/Offline Achievement Plugin Architecture** (`services::achievements::local_plugins`): declarative JSON manifests under `<data_dir>/plugins/achievements/` supporting `json_value`, `ini_key`, `log_contains`, and `file_exists` rules for standalone and non-Steam games, with automatic evaluation when play sessions end.
+- **INK Memory** (`services::achievements::ink_memory`): automatic Windows primary-display PNG capture on local trophy unlock (toggleable via `inkMemoryEnabled` in Settings) with lightbox preview in History.
+- **Import & Export Portability** (`services::achievements::portability`): JSON export/import with deduplication and integrity guard (prevents forging `official_steam` trophies via file import).
+- Dedicated **INK Trophy** page (`AchievementsView`), **PluginManifestModal**, per-game **GameAchievementsPanel** in Game Details, real-time `liquora://achievement-unlocked` toast & chime pipeline, and Settings controls.
+
 ### Phase 6: Metadata & Artwork Manager and Downloads Queue (2026-12-31)
 
 #### Added

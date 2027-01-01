@@ -61,6 +61,7 @@ Every opened connection applies:
 - `emulator_profiles` (`0002_emulator_profiles.sql`): Reusable emulator definitions (`name`, `executable_path`, `default_args_template` with `{rom}` expansion, `rom_extensions_json`, `working_dir`) linked to `games.emulator_profile_id`, `games.rom_path`, and `games.launch_uri`.
 - `play_sessions` (`0003_playtime_heartbeats.sql`): Adds `heartbeat_at`, `process_id`, `exit_code`, and `idx_play_sessions_single_open` (database-level anti-double-counting guard) powering the background `PlaytimeTracker` (`sysinfo`) and automatic crash recovery on boot.
 - `metadata_cache` (`0004_metadata_cache.sql`): Caches normalized provider responses (`provider`, `lookup_key`, `payload_json`, `expires_at`) to eliminate redundant network calls across restarts.
+- `achievement_progress` (`0005_achievements_ink_memory.sql`): Persists partial progress counters for locked achievements alongside `achievements` and `achievement_unlocks`, plus `idx_achievement_unlocks_showcased`.
 
 ## 3. Rust Module Boundaries
 
@@ -72,6 +73,7 @@ Every opened connection applies:
 - `services/platforms/*`: Offline-first local launcher manifest/registry detectors (`steam`, `epic`, `gog`, `ubisoft`, `ea`, `xbox`) plus optional Steam Web API official playtime importer (`steam_api`). All platform integrations preserve official launcher URIs and authentication.
 - `services/metadata/*`: Modular metadata & artwork providers (`steam_store`, `pcgamingwiki`, `external_providers` for SteamGridDB/RAWG/IGDB), fallback chain merger, and `<cache_dir>/artwork/` local disk cache (`artwork_cache`).
 - `services/download_manager.rs`: Event-driven (`tokio::sync::Notify`) background download queue worker supporting pause/resume/cancel/retry, persisted in SQLite `download_jobs`, emitting `liquora://downloads-updated`.
+- `services/achievements/*`: Universal **INK Trophy** & **INK Memory** engine (`rarity`, `steam` official read-only Web API sync + cache, `local_plugins` JSON/INI/log save parser, `ink_memory` automatic screenshot capture, and `portability` deduplicated JSON import/export) emitting `liquora://achievement-unlocked`.
 
 ## 4. IPC Contract (Phase 1)
 

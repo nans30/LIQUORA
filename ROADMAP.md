@@ -54,13 +54,13 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Downloads page (metadata queue, artwork download manager, pause/resume, history)
 
 ### Phase 7: Universal Achievement System (`INK Trophy` & `INK Memory`)
-- [ ] Steam Web API achievement schema fetch & caching (name, description, icons, global %, hidden flags)
-- [ ] Local/offline achievement tracking engine for standalone/non-Steam games (save/log parser plugins)
-- [ ] Clear distinction between official platform achievements and local LIQUORA achievements (zero spoofing)
-- [ ] Rarity engine (Bronze, Silver, Gold, Diamond, Legendary, INKO 100%, Unknown) & XP calculation
-- [ ] Real-time achievement toast notifications (custom position, synthesized/bundled sound, timestamp)
-- [ ] Achievement search, history, progress bars, completion %, Perfect Game badge, showcase, import/export, deduplication
-- [ ] `INK Memory`: automatic screenshot capture on trophy unlock
+- [x] Steam Web API achievement schema fetch & caching (name, description, icons, global %, hidden flags)
+- [x] Local/offline achievement tracking engine for standalone/non-Steam games (save/log parser plugins)
+- [x] Clear distinction between official platform achievements and local LIQUORA achievements (zero spoofing)
+- [x] Rarity engine (Bronze, Silver, Gold, Diamond, Legendary, INKO 100%, Unknown) & XP calculation
+- [x] Real-time achievement toast notifications (custom position, synthesized/bundled sound, timestamp)
+- [x] Achievement search, history, progress bars, completion %, Perfect Game badge, showcase, import/export, deduplication
+- [x] `INK Memory`: automatic screenshot capture on trophy unlock
 
 ### Phase 8: Statistics (`INK Pulse`, `INK Rewind`) & Profile (`INK Passport`)
 - [ ] Statistics dashboard (Total Games, Total Playtime, Total Achievements, Most Played, Favorite Genres, Gaming Activity Heatmap, Weekly Chart, Monthly Report, Completion Rate, Longest Session, Gaming Streak)
