@@ -917,6 +917,13 @@ export async function detectInstalledPlatforms(
   });
 }
 
+export async function detectOwnedUninstalledPlatforms(): Promise<PlatformDetectionReport> {
+  if (!isTauriRuntime()) {
+    return { platforms: [], games: [] };
+  }
+  return invoke<PlatformDetectionReport>("detect_owned_uninstalled_platforms");
+}
+
 export async function importPlatformGames(
   items: ImportPlatformGameInput[],
 ): Promise<ImportSummary> {

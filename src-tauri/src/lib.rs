@@ -124,6 +124,7 @@ pub fn run() {
             commands::playtime::import_platform_playtime,
             commands::playtime::stop_tracked_session,
             commands::platforms::detect_installed_platforms,
+            commands::platforms::detect_owned_uninstalled_platforms,
             commands::platforms::import_platform_games,
             commands::platforms::get_steam_integration_config,
             commands::platforms::save_steam_integration_config,

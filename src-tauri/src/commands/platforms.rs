@@ -20,6 +20,13 @@ pub fn detect_installed_platforms(
 }
 
 #[tauri::command]
+pub async fn detect_owned_uninstalled_platforms(
+    state: State<'_, AppState>,
+) -> AppResult<PlatformDetectionReport> {
+    platforms::detect_owned_uninstalled_platforms(&state.db).await
+}
+
+#[tauri::command]
 pub fn import_platform_games(
     state: State<'_, AppState>,
     items: Vec<ImportPlatformGameInput>,

@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+fn default_installed_status() -> String {
+    "installed".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformDetectedGame {
@@ -11,6 +15,10 @@ pub struct PlatformDetectedGame {
     pub launch_uri: Option<String>,
     pub size_bytes: i64,
     pub game_version: Option<String>,
+    #[serde(default = "default_installed_status")]
+    pub status: String,
+    #[serde(default)]
+    pub platform_playtime_seconds: i64,
     pub already_imported: bool,
     pub duplicate_reason: Option<String>,
 }
@@ -44,6 +52,10 @@ pub struct ImportPlatformGameInput {
     pub launch_uri: Option<String>,
     pub size_bytes: i64,
     pub game_version: Option<String>,
+    #[serde(default = "default_installed_status")]
+    pub status: String,
+    #[serde(default)]
+    pub platform_playtime_seconds: i64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

@@ -27,6 +27,9 @@ struct OwnedGamesBody {
 #[derive(Debug, Clone, Deserialize)]
 pub struct OwnedSteamGame {
     pub appid: u64,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
     pub playtime_forever: i64,
 }
 
@@ -71,7 +74,7 @@ pub fn save_steam_integration_config(
     get_steam_integration_config(conn)
 }
 
-pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlaytimeSyncReport> {
+pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamGame>> {
     let (steam_id, api_key) = db.with_conn(|conn| {
         let sid = read_string_setting(conn, KEY_STEAM_ID)?.unwrap_or_default();
         let key = read_string_setting(conn, KEY_STEAM_API_KEY)?
@@ -92,8 +95,8 @@ pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlayt
     }
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .user_agent("LIQUORA-Desktop/0.1")
+        .timeout(Duration::from_secs(20))
+        .user_agent("LIQUORA-Desktop/1.0")
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client init failed: {e}")))?;
 
@@ -102,6 +105,7 @@ pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlayt
         .query(&[
             ("key", api_key.as_str()),
             ("steamid", steam_id.as_str()),
+            ("include_appinfo", "1"),
             ("include_played_free_games", "1"),
             ("format", "json"),
         ])
@@ -121,7 +125,11 @@ pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlayt
         .await
         .map_err(|e| AppError::Internal(format!("Failed to parse Steam response: {e}")))?;
 
-    let owned = envelope.response.games.unwrap_or_default();
+    Ok(envelope.response.games.unwrap_or_default())
+}
+
+pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlaytimeSyncReport> {
+    let owned = fetch_owned_steam_games(db).await?;
     db.with_conn(|conn| apply_owned_games_playtime(conn, &owned))
 }
 
@@ -273,6 +281,7 @@ mod tests {
                     conn,
                     &[OwnedSteamGame {
                         appid: 367520,
+                        name: Some("Hollow Knight".to_string()),
                         playtime_forever: 120,
                     }],
                 )

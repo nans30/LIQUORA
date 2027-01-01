@@ -12,6 +12,7 @@ interface PortraitCoverProps {
   imageUrl?: string | null;
   isFavorite?: boolean;
   isMissing?: boolean;
+  isUninstalled?: boolean;
   onActivate?: () => void;
   onQuickPlay?: () => void;
   onHover?: () => void;
@@ -27,6 +28,7 @@ export function PortraitCover({
   imageUrl,
   isFavorite = false,
   isMissing = false,
+  isUninstalled = false,
   onActivate,
   onQuickPlay,
   onHover,
@@ -80,6 +82,7 @@ export function PortraitCover({
 
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
             {isMissing ? <StatusBadge tone="danger">Missing</StatusBadge> : null}
+            {isUninstalled ? <StatusBadge tone="purple">Uninstalled</StatusBadge> : null}
             {isFavorite ? (
               <span
                 aria-label="Favorite"

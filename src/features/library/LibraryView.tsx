@@ -817,6 +817,7 @@ export function LibraryView({
                       imageUrl={game.coverPath}
                       isFavorite={game.isFavorite}
                       isMissing={game.status === "missing"}
+                      isUninstalled={game.status === "uninstalled"}
                       onActivate={() => onOpenGame(game.id)}
                       onQuickPlay={() => onQuickLaunch(game)}
                       onHover={() => onHoverGame(game)}

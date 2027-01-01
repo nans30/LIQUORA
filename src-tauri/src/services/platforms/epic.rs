@@ -2,6 +2,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use serde::Deserialize;
 
 use crate::services::platforms::steam::RawPlatformGame;
@@ -234,6 +236,169 @@ fn locate_epic_installed_dat() -> Option<PathBuf> {
     }
 }
 
+fn locate_epic_catcache_bin() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        let program_data =
+            std::env::var("PROGRAMDATA").unwrap_or_else(|_| "C:\\ProgramData".to_string());
+        let p = PathBuf::from(program_data)
+            .join("Epic")
+            .join("EpicGamesLauncher")
+            .join("Data")
+            .join("Catalog")
+            .join("catcache.bin");
+        p.is_file().then_some(p)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpicCatalogEntry {
+    id: Option<String>,
+    namespace: Option<String>,
+    title: Option<String>,
+    categories: Option<Vec<EpicCatalogCategory>>,
+    release_info: Option<Vec<EpicReleaseInfo>>,
+    main_game_item: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct EpicCatalogCategory {
+    path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EpicReleaseInfo {
+    app_id: Option<String>,
+}
+
+pub fn detect_epic_owned_uninstalled_games(
+    installed_app_ids: &HashSet<String>,
+) -> (bool, Vec<RawPlatformGame>, Option<String>) {
+    let Some(cache_path) = locate_epic_catcache_bin() else {
+        return (
+            false,
+            Vec::new(),
+            Some("Epic Games catalog cache (catcache.bin) not found. Sign in to Epic Games Launcher once to populate it.".to_string()),
+        );
+    };
+
+    let Ok(raw_bytes) = fs::read(&cache_path) else {
+        return (
+            true,
+            Vec::new(),
+            Some("Unable to read Epic Games catcache.bin".to_string()),
+        );
+    };
+
+    let raw_str = String::from_utf8_lossy(&raw_bytes);
+    let cleaned: String = raw_str.chars().filter(|c| !c.is_whitespace()).collect();
+    let decoded = match BASE64.decode(cleaned.as_bytes()) {
+        Ok(bytes) => bytes,
+        Err(_) => raw_bytes,
+    };
+
+    let json_text = String::from_utf8_lossy(&decoded);
+    let games = parse_epic_catcache_json(&json_text, installed_app_ids);
+    let note = if games.is_empty() {
+        Some("All owned Epic Games titles are already installed or imported".to_string())
+    } else {
+        None
+    };
+    (true, games, note)
+}
+
+pub fn parse_epic_catcache_json(
+    raw_json: &str,
+    installed_app_ids: &HashSet<String>,
+) -> Vec<RawPlatformGame> {
+    let Ok(entries) = serde_json::from_str::<Vec<EpicCatalogEntry>>(raw_json) else {
+        return Vec::new();
+    };
+
+    let mut games = Vec::new();
+    let mut seen = HashSet::new();
+
+    for entry in entries {
+        // Skip DLC / add-ons that point to a parent game
+        if entry.main_game_item.is_some() {
+            continue;
+        }
+        let cats = entry.categories.unwrap_or_default();
+        let is_game = cats.iter().any(|c| {
+            let p = c.path.to_lowercase();
+            p == "games" || p == "games/edition/base"
+        });
+        let is_excluded = cats.iter().any(|c| {
+            let p = c.path.to_lowercase();
+            p.contains("addons") || p.contains("engines") || p.contains("plugins")
+        });
+        if !is_game || is_excluded {
+            continue;
+        }
+
+        let title = entry
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("")
+            .to_string();
+        if title.is_empty() {
+            continue;
+        }
+
+        let app_id = entry
+            .release_info
+            .as_ref()
+            .and_then(|list| {
+                list.iter()
+                    .find_map(|r| r.app_id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+            })
+            .or_else(|| entry.id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+            .unwrap_or("")
+            .to_string();
+
+        if app_id.is_empty()
+            || app_id.starts_with("UE_")
+            || installed_app_ids.contains(&app_id)
+            || !seen.insert(app_id.clone())
+        {
+            continue;
+        }
+
+        let launch_uri = if let (Some(ns), Some(item_id)) = (
+            entry.namespace.as_deref().filter(|s| !s.trim().is_empty()),
+            entry.id.as_deref().filter(|s| !s.trim().is_empty()),
+        ) {
+            format!(
+                "com.epicgames.launcher://apps/{ns}%3A{item_id}%3A{app_id}?action=launch&silent=true"
+            )
+        } else {
+            format!("com.epicgames.launcher://apps/{app_id}?action=launch&silent=true")
+        };
+
+        games.push(RawPlatformGame {
+            title,
+            platform: "epic".to_string(),
+            platform_app_id: app_id,
+            install_dir: String::new(),
+            executable_path: None,
+            launch_uri: Some(launch_uri),
+            size_bytes: 0,
+            game_version: None,
+        });
+    }
+
+    games
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,5 +446,46 @@ mod tests {
             "AppCategories": ["engines"]
         }"#;
         assert!(parse_epic_item_manifest(ue_json).is_none());
+    }
+
+    #[test]
+    fn parses_epic_catcache_owned_uninstalled_games_and_filters_dlcs() {
+        let catcache_json = r#"[
+            {
+                "id": "item-1",
+                "namespace": "ns-control",
+                "title": "Control",
+                "categories": [{"path": "games"}, {"path": "public"}],
+                "releaseInfo": [{"appId": "Calluna"}]
+            },
+            {
+                "id": "item-2",
+                "namespace": "ns-hades",
+                "title": "Hades",
+                "categories": [{"path": "games"}],
+                "releaseInfo": [{"appId": "Min"}]
+            },
+            {
+                "id": "item-3",
+                "namespace": "ns-control",
+                "title": "Control Season Pass",
+                "categories": [{"path": "games"}, {"path": "addons"}],
+                "mainGameItem": {"id": "item-1"},
+                "releaseInfo": [{"appId": "CallunaDLC"}]
+            }
+        ]"#;
+
+        let mut installed = HashSet::new();
+        installed.insert("Min".to_string());
+
+        let owned = parse_epic_catcache_json(catcache_json, &installed);
+        assert_eq!(owned.len(), 1);
+        assert_eq!(owned[0].title, "Control");
+        assert_eq!(owned[0].platform_app_id, "Calluna");
+        assert!(owned[0]
+            .launch_uri
+            .as_deref()
+            .unwrap_or_default()
+            .contains("ns-control%3Aitem-1%3ACalluna"));
     }
 }

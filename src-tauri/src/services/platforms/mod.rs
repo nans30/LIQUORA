@@ -3,11 +3,12 @@ pub mod other_launchers;
 pub mod steam;
 pub mod steam_api;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 
 use crate::db::queries::games;
+use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::models::game::NewGameInput;
 use crate::models::platform::{
@@ -50,7 +51,7 @@ pub fn detect_installed_platforms(
         let mut new_count = 0usize;
 
         for raw in raw_games {
-            let enriched = enrich_with_duplicate_status(raw, &existing);
+            let enriched = enrich_with_duplicate_status(raw, "installed", 0, &existing);
             if !enriched.already_imported {
                 new_count += 1;
             }
@@ -80,6 +81,120 @@ pub fn detect_installed_platforms(
     })
 }
 
+pub async fn detect_owned_uninstalled_platforms(
+    db: &Database,
+) -> AppResult<PlatformDetectionReport> {
+    let existing = db.with_conn(load_existing_platform_index)?;
+
+    let (_, installed_steam, _) = steam::detect_steam_games();
+    let installed_steam_ids: HashSet<String> = installed_steam
+        .into_iter()
+        .map(|g| g.platform_app_id)
+        .collect();
+
+    let (_, installed_epic, _) = epic::detect_epic_games();
+    let installed_epic_ids: HashSet<String> = installed_epic
+        .into_iter()
+        .map(|g| g.platform_app_id)
+        .collect();
+
+    let mut statuses = Vec::new();
+    let mut detected_games = Vec::new();
+
+    // 1. Steam Owned / Uninstalled via official Steam Web API (GetOwnedGames)
+    match steam_api::fetch_owned_steam_games(db).await {
+        Ok(owned_steam) => {
+            let mut found = 0usize;
+            let mut new_count = 0usize;
+            for item in owned_steam {
+                let app_id = item.appid.to_string();
+                if installed_steam_ids.contains(&app_id) {
+                    continue;
+                }
+                let title = item
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_else(|| format!("Steam App {app_id}"));
+                let raw = RawPlatformGame {
+                    title,
+                    platform: "steam".to_string(),
+                    platform_app_id: app_id.clone(),
+                    install_dir: String::new(),
+                    executable_path: None,
+                    launch_uri: Some(format!("steam://install/{app_id}")),
+                    size_bytes: 0,
+                    game_version: None,
+                };
+                let enriched = enrich_with_duplicate_status(
+                    raw,
+                    "uninstalled",
+                    item.playtime_forever.max(0) * 60,
+                    &existing,
+                );
+                found += 1;
+                if !enriched.already_imported {
+                    new_count += 1;
+                }
+                detected_games.push(enriched);
+            }
+            statuses.push(PlatformStatusSummary {
+                platform: "steam".to_string(),
+                label: "Steam (Owned)".to_string(),
+                detected_launcher: true,
+                games_found: found,
+                new_games: new_count,
+                note: if found == 0 {
+                    Some("All owned Steam games are already installed locally".to_string())
+                } else {
+                    None
+                },
+            });
+        }
+        Err(err) => {
+            statuses.push(PlatformStatusSummary {
+                platform: "steam".to_string(),
+                label: "Steam (Owned)".to_string(),
+                detected_launcher: false,
+                games_found: 0,
+                new_games: 0,
+                note: Some(err.to_string()),
+            });
+        }
+    }
+
+    // 2. Epic Games Owned / Uninstalled via local catcache.bin (Zero API key)
+    let (epic_detected, epic_owned, epic_note) =
+        epic::detect_epic_owned_uninstalled_games(&installed_epic_ids);
+    let mut epic_found = 0usize;
+    let mut epic_new = 0usize;
+    for raw in epic_owned {
+        let enriched = enrich_with_duplicate_status(raw, "uninstalled", 0, &existing);
+        epic_found += 1;
+        if !enriched.already_imported {
+            epic_new += 1;
+        }
+        detected_games.push(enriched);
+    }
+    statuses.push(PlatformStatusSummary {
+        platform: "epic".to_string(),
+        label: "Epic Games (Owned)".to_string(),
+        detected_launcher: epic_detected,
+        games_found: epic_found,
+        new_games: epic_new,
+        note: epic_note,
+    });
+
+    detected_games.sort_by_key(|a| a.title.to_lowercase());
+
+    Ok(PlatformDetectionReport {
+        platforms: statuses,
+        games: detected_games,
+    })
+}
+
 pub fn import_platform_games(
     conn: &Connection,
     items: &[ImportPlatformGameInput],
@@ -92,12 +207,13 @@ pub fn import_platform_games(
     };
 
     for item in items {
+        let install_dir = (!item.install_dir.trim().is_empty()).then(|| item.install_dir.clone());
         let input = NewGameInput {
             title: item.title.clone(),
             platform: item.platform.clone(),
             platform_app_id: Some(item.platform_app_id.clone()),
             executable_path: item.executable_path.clone(),
-            install_dir: Some(item.install_dir.clone()),
+            install_dir,
             launch_args: None,
             emulator_profile_id: None,
             rom_path: None,
@@ -118,6 +234,21 @@ pub fn import_platform_games(
 
         match games::insert_game(conn, &input) {
             Ok(record) => {
+                let target_status = if item.status == "uninstalled" {
+                    "uninstalled"
+                } else {
+                    "installed"
+                };
+                if target_status == "uninstalled" || item.platform_playtime_seconds > 0 {
+                    let _ = conn.execute(
+                        "UPDATE games SET status = ?1, platform_playtime_seconds = ?2 WHERE id = ?3",
+                        params![
+                            target_status,
+                            item.platform_playtime_seconds.max(0),
+                            record.id
+                        ],
+                    );
+                }
                 summary.imported_count += 1;
                 summary.imported_game_ids.push(record.id);
             }
@@ -171,6 +302,8 @@ fn load_existing_platform_index(conn: &Connection) -> AppResult<ExistingIndex> {
 
 fn enrich_with_duplicate_status(
     raw: RawPlatformGame,
+    status: &str,
+    platform_playtime_seconds: i64,
     existing: &ExistingIndex,
 ) -> PlatformDetectedGame {
     let key = (raw.platform.clone(), raw.platform_app_id.clone());
@@ -199,6 +332,8 @@ fn enrich_with_duplicate_status(
         launch_uri: raw.launch_uri,
         size_bytes: raw.size_bytes,
         game_version: raw.game_version,
+        status: status.to_string(),
+        platform_playtime_seconds,
         already_imported,
         duplicate_reason,
     }
@@ -225,6 +360,8 @@ mod tests {
             launch_uri: Some("steam://rungameid/1091500".to_string()),
             size_bytes: 70_000_000_000,
             game_version: None,
+            status: "installed".to_string(),
+            platform_playtime_seconds: 0,
         };
 
         let first = db
@@ -253,8 +390,33 @@ mod tests {
                 size_bytes: item.size_bytes,
                 game_version: None,
             },
+            "installed",
+            0,
             &idx,
         );
         assert!(enriched.already_imported);
+
+        // Uninstalled owned game import preserves status = 'uninstalled' and platform playtime
+        let uninstalled_item = ImportPlatformGameInput {
+            title: "Elden Ring".to_string(),
+            platform: "steam".to_string(),
+            platform_app_id: "1245620".to_string(),
+            install_dir: String::new(),
+            executable_path: None,
+            launch_uri: Some("steam://install/1245620".to_string()),
+            size_bytes: 0,
+            game_version: None,
+            status: "uninstalled".to_string(),
+            platform_playtime_seconds: 5400,
+        };
+        let imp = db
+            .with_conn(|conn| import_platform_games(conn, &[uninstalled_item]))
+            .expect("import uninstalled");
+        assert_eq!(imp.imported_count, 1);
+        let detail = db
+            .with_conn(|conn| games::get_game_by_id(conn, &imp.imported_game_ids[0]))
+            .expect("get uninstalled game");
+        assert_eq!(detail.status, "uninstalled");
+        assert_eq!(detail.platform_playtime_seconds, 5400);
     }
 }

@@ -477,6 +477,8 @@ export interface PlatformDetectedGame {
   launchUri: string | null;
   sizeBytes: number;
   gameVersion: string | null;
+  status?: "installed" | "uninstalled" | string;
+  platformPlaytimeSeconds?: number;
   alreadyImported: boolean;
   duplicateReason: string | null;
 }
@@ -504,6 +506,8 @@ export interface ImportPlatformGameInput {
   launchUri: string | null;
   sizeBytes: number;
   gameVersion: string | null;
+  status?: "installed" | "uninstalled" | string;
+  platformPlaytimeSeconds?: number;
 }
 
 export interface SteamIntegrationConfig {
