@@ -12,3 +12,4 @@ pub mod settings;
 pub mod stats;
 pub mod system;
 pub mod vault;
+pub mod workshop;
