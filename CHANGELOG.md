@@ -5,6 +5,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 10: Plugin System, Customization & Desktop Power Features — INK Workshop & INK Hunt (2027-01-01)
+
+#### Added
+- SQLite migration `0006_ink_hunt.sql` adding `ink_hunt_claims` and integrating claimed weekly **INK Hunt** XP directly into `recompute_profile_xp` (live **INK Passport** XP & level progression).
+- **INK Workshop** (`services::workshop`, `WorkshopView`, `workshopStore`): built-in LIQUORA theme presets (*Obsidian Ink*, *Neon Drift*, *Blood Amber*) plus custom JSON theme import with strict hex color sandbox validation (`#RRGGBB`), live runtime CSS variable switching (`--bg-main`, `--bg-secondary`, `--bg-card`, `--text-primary`, `--text-secondary`, `--accent-cyan`, `--accent-purple`), and unified sandboxed plugin registry combining declarative achievement readers and custom theme bundles under `<data_dir>/plugins/`.
+- **INK Hunt** (`services::ink_hunt`): weekly local gaming & achievement challenges (weekly playtime target, distinct worlds explored, trophies unlocked, vault save backup, and active streak days) computed directly from local SQLite tables with one-click XP claims.
+- **Native Desktop Power Features** (`services::desktop`, `lib.rs`):
+  - Native **Tauri v2 System Tray** (`Show LIQUORA`, `Big Picture Mode`, `Quit LIQUORA`) and `minimizeToTray` close-button interception.
+  - Real **Windows Auto-Start** via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry (`winreg`) and Linux XDG autostart `.desktop` support.
+  - **Portable Mode** detection and `portable.flag` management resolving data, cache, and log directories into `./data` beside the executable.
+  - Opt-in pure-Rust **Discord Rich Presence** client communicating over Windows named pipe `\\.\pipe\discord-ipc-0..9` (zero external crates, graceful offline fallback) synced automatically with INK Pulse game sessions.
+- **Controller Navigation & Big Picture Mode** (`useGamepadNavigation`, `BigPictureOverlay`): zero-idle-CPU Gamepad API hook (only polls while a controller is connected), fullscreen 10-foot **Big Picture Mode** game carousel (`Ctrl+Shift+B`, TitleBar gamepad button, System Tray menu, or controller Start/Options), and bilingual EN/ID UI strings.
+
 ### Phase 9: Save Backup & Restore — INK Vault & Full Library Portability (2027-01-01)
 
 #### Added

@@ -62,6 +62,7 @@ Every opened connection applies:
 - `play_sessions` (`0003_playtime_heartbeats.sql`): Adds `heartbeat_at`, `process_id`, `exit_code`, and `idx_play_sessions_single_open` (database-level anti-double-counting guard) powering the background `PlaytimeTracker` (`sysinfo`) and automatic crash recovery on boot.
 - `metadata_cache` (`0004_metadata_cache.sql`): Caches normalized provider responses (`provider`, `lookup_key`, `payload_json`, `expires_at`) to eliminate redundant network calls across restarts.
 - `achievement_progress` (`0005_achievements_ink_memory.sql`): Persists partial progress counters for locked achievements alongside `achievements` and `achievement_unlocks`, plus `idx_achievement_unlocks_showcased`.
+- `ink_hunt_claims` (`0006_ink_hunt.sql`): Tracks claimed weekly **INK Hunt** challenges (`week_key`, `challenge_id`, `xp_awarded`, `claimed_at`) folded into `user_profile.xp` and computed level.
 
 ## 3. Rust Module Boundaries
 
@@ -76,6 +77,7 @@ Every opened connection applies:
 - `services/achievements/*`: Universal **INK Trophy** & **INK Memory** engine (`rarity`, `steam` official read-only Web API sync + cache, `local_plugins` JSON/INI/log save parser, `ink_memory` automatic screenshot capture, and `portability` deduplicated JSON import/export) emitting `liquora://achievement-unlocked`.
 - `db/queries/statistics.rs` & `db/queries/rewind_passport.rs`: Full **INK Pulse** analytics (364-day heatmap, daily streaks, genre weights, monthly reports), **INK Rewind** annual recap generator, and **INK Passport** offline player profile aggregator.
 - `services/vault/*` & `db/queries/vault.rs`: **INK Vault** save game backup engine (local + PCGamingWiki path resolver, Deflate `.zip` archiver with streaming SHA-256 verification, zip-slip-safe restore with automatic pre-restore safety snapshot, and full library JSON export/import).
+- `services/workshop.rs`, `services/ink_hunt.rs`, & `services/desktop.rs`: **INK Workshop** sandboxed theme/plugin registry with `#RRGGBB` validation, **INK Hunt** SQLite weekly challenge evaluator & XP claimer, Windows/Linux auto-start registration, Portable Mode (`portable.flag` -> `./data`) path resolution, native Tauri System Tray integration (`liquora://toggle-big-picture`), and opt-in pure-Rust Discord local IPC Rich Presence.
 
 ## 4. IPC Contract (Phase 1)
 

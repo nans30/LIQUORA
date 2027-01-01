@@ -74,11 +74,11 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Full library backup & restore (import/export JSON/archive)
 
 ### Phase 10: Plugin System, Customization & Desktop Power Features (`INK Workshop`, `INK Hunt`)
-- [ ] Sandboxed plugin architecture for per-game local achievement readers and custom integrations
-- [ ] `INK Workshop`: local theme & plugin manager
-- [ ] `INK Hunt`: weekly local achievement challenges
-- [ ] System tray, auto-start with Windows, background tracking mode, global keyboard shortcuts
-- [ ] Discord Rich Presence, controller navigation, Big Picture Mode, portable mode, i18n (ID & EN)
+- [x] Sandboxed plugin architecture for per-game local achievement readers and custom integrations
+- [x] `INK Workshop`: local theme & plugin manager
+- [x] `INK Hunt`: weekly local achievement challenges
+- [x] System tray, auto-start with Windows, background tracking mode, global keyboard shortcuts
+- [x] Discord Rich Presence, controller navigation, Big Picture Mode, portable mode, i18n (ID & EN)
 
 ### Phase 11: Cloud Sync & Optional Online Features (`INK Sync`, `INK Overlay`)
 - [ ] Optional Supabase authentication & encrypted `INK Sync` (library metadata, notes, local trophies, settings)
