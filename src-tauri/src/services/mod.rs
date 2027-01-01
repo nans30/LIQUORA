@@ -6,5 +6,6 @@ pub mod platforms;
 pub mod playtime_tracker;
 pub mod process_matcher;
 pub mod scanner;
+pub mod vault;
 pub mod verifier;
 pub mod watcher;
