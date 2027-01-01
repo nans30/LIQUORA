@@ -14,6 +14,7 @@ import {
   TrophyIcon,
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
+import { resolveMediaSrc } from "@/lib/ipc";
 import type { CollectionSummary, NavSection, UserProfile } from "@/types/ipc";
 
 interface SidebarProps {
@@ -78,6 +79,7 @@ export function Sidebar({
   ];
 
   const initials = profile.username.slice(0, 2).toUpperCase();
+  const avatarSrc = resolveMediaSrc(profile.avatarPath);
 
   const renderNavButton = (item: NavItemDef) => {
     const isLibraryActive =
@@ -235,8 +237,18 @@ export function Sidebar({
             collapsed ? "justify-center" : ""
           }`}
         >
-          <span className="h-8 w-8 shrink-0 rounded-[4px] bg-[#0A0A0C] border border-[#8B5CF6]/45 text-[#F5F5F5] font-display font-bold text-sm flex items-center justify-center">
-            {initials}
+          <span className="h-8 w-8 shrink-0 rounded-[4px] overflow-hidden bg-[#0A0A0C] border border-[#8B5CF6]/45 text-[#F5F5F5] font-display font-bold text-sm flex items-center justify-center">
+            {avatarSrc ? (
+              <img
+                src={avatarSrc}
+                alt={profile.username}
+                width={32}
+                height={32}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              initials
+            )}
           </span>
           {!collapsed ? (
             <div className="min-w-0 text-left">

@@ -1,14 +1,10 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DynamicBackdrop } from "@/components/layout/DynamicBackdrop";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { ToastViewport } from "@/components/ui/AchievementToast";
 import { ErrorState, LoadingState } from "@/components/ui/StateView";
-import { AchievementsView } from "@/features/achievements/AchievementsView";
-import { DesignSystemView } from "@/features/design-system/DesignSystemView";
-import { DownloadsView } from "@/features/downloads/DownloadsView";
-import { GameDetailsView } from "@/features/game-details/GameDetailsView";
 import { ManualMatchModal } from "@/features/game-details/ManualMatchModal";
 import { HomeView } from "@/features/home/HomeView";
 import { AddGameModal } from "@/features/library/AddGameModal";
@@ -19,9 +15,42 @@ import {
 import { LibraryView } from "@/features/library/LibraryView";
 import { PlatformSyncModal } from "@/features/library/PlatformSyncModal";
 import { ScanImportModal } from "@/features/library/ScanImportModal";
-import { PlaytimeView } from "@/features/playtime/PlaytimeView";
-import { ProfileView } from "@/features/profile/ProfileView";
-import { SettingsView } from "@/features/settings/SettingsView";
+
+const AchievementsView = lazy(() =>
+  import("@/features/achievements/AchievementsView").then((m) => ({
+    default: m.AchievementsView,
+  })),
+);
+const DesignSystemView = lazy(() =>
+  import("@/features/design-system/DesignSystemView").then((m) => ({
+    default: m.DesignSystemView,
+  })),
+);
+const DownloadsView = lazy(() =>
+  import("@/features/downloads/DownloadsView").then((m) => ({
+    default: m.DownloadsView,
+  })),
+);
+const GameDetailsView = lazy(() =>
+  import("@/features/game-details/GameDetailsView").then((m) => ({
+    default: m.GameDetailsView,
+  })),
+);
+const PlaytimeView = lazy(() =>
+  import("@/features/playtime/PlaytimeView").then((m) => ({
+    default: m.PlaytimeView,
+  })),
+);
+const ProfileView = lazy(() =>
+  import("@/features/profile/ProfileView").then((m) => ({
+    default: m.ProfileView,
+  })),
+);
+const SettingsView = lazy(() =>
+  import("@/features/settings/SettingsView").then((m) => ({
+    default: m.SettingsView,
+  })),
+);
 import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
@@ -37,6 +66,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useDownloadsStore } from "@/stores/downloadsStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlaytimeStore } from "@/stores/playtimeStore";
+import { useStatsStore } from "@/stores/statsStore";
 import { useToastStore } from "@/stores/toastStore";
 import type { GameCardItem, GameDetail, NavSection } from "@/types/ipc";
 
@@ -156,6 +186,15 @@ export function App() {
   const toggleLocalAchPlugin = useAchievementsStore((s) => s.togglePlugin);
   const deleteLocalAchPlugin = useAchievementsStore((s) => s.deletePlugin);
 
+  const statisticsOverview = useStatsStore((s) => s.statistics);
+  const rewindReport = useStatsStore((s) => s.rewind);
+  const rewindLoading = useStatsStore((s) => s.rewindLoading);
+  const rewindError = useStatsStore((s) => s.rewindError);
+  const passportOverview = useStatsStore((s) => s.passport);
+  const loadStatistics = useStatsStore((s) => s.loadStatistics);
+  const loadRewind = useStatsStore((s) => s.loadRewind);
+  const loadPassport = useStatsStore((s) => s.loadPassport);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
@@ -195,6 +234,9 @@ export function App() {
       loadAchievementsOverview(),
       loadAchievementsList(),
       loadAchievementPlugins(),
+      loadStatistics(),
+      loadRewind(),
+      loadPassport(),
     ]);
     void checkBootRecovery().then((report) => {
       if (report.recoveredCount > 0) {
@@ -218,6 +260,9 @@ export function App() {
     loadAchievementsOverview,
     loadAchievementsList,
     loadAchievementPlugins,
+    loadStatistics,
+    loadRewind,
+    loadPassport,
     checkBootRecovery,
     pushToast,
   ]);
@@ -279,6 +324,9 @@ export function App() {
     void subscribePlaytimeUpdated((payload) => {
       void refreshActiveSessions();
       void loadAnalytics();
+      void loadStatistics();
+      void loadRewind();
+      void loadPassport();
       void loadHome();
       void loadLibrary();
       if (selectedGameDetail?.id === payload.gameId) {
@@ -334,6 +382,9 @@ export function App() {
       void Promise.all([
         loadAchievementsOverview(),
         loadAchievementsList(),
+        loadStatistics(),
+        loadRewind(),
+        loadPassport(),
         loadHome(),
         loadLibrary(),
         refreshBootstrapQuiet(),
@@ -365,6 +416,9 @@ export function App() {
     loadAchievementsOverview,
     loadAchievementsList,
     loadGameAchievements,
+    loadStatistics,
+    loadRewind,
+    loadPassport,
     scanLocalAchPlugins,
     loadHome,
     loadLibrary,
@@ -397,6 +451,10 @@ export function App() {
   const handleSelectSection = (section: NavSection) => {
     if (section === "library") {
       void setQuery({ collectionId: null });
+    } else if (section === "playtime") {
+      void Promise.all([loadAnalytics(), loadStatistics(), loadRewind()]);
+    } else if (section === "profile") {
+      void loadPassport();
     }
     setActiveSection(section);
   };
@@ -510,6 +568,7 @@ export function App() {
                   exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
                 >
+                  <Suspense fallback={<LoadingState label="Loading LIQUORA module..." />}>
                   {activeSection === "home" ? (
                     <HomeView
                       dict={dict}
@@ -766,10 +825,17 @@ export function App() {
                       selectedPeriod={selectedPeriod}
                       analytics={playtimeAnalytics}
                       recentSessions={recentSessions}
+                      statistics={statisticsOverview}
+                      rewind={rewindReport}
+                      rewindLoading={rewindLoading}
+                      rewindError={rewindError}
                       loading={playtimeLoading}
                       error={playtimeError}
                       onSelectPeriod={(p) => void setPlaytimePeriod(p)}
-                      onRefresh={() => void loadAnalytics()}
+                      onSelectRewindYear={(yr) => void loadRewind(yr)}
+                      onRefresh={() => {
+                        void Promise.all([loadAnalytics(), loadStatistics(), loadRewind()]);
+                      }}
                       onOpenGame={handleOpenGame}
                       onStopSession={(gid) => {
                         void stopActiveSession(gid).then((secs) =>
@@ -805,8 +871,19 @@ export function App() {
                     <ProfileView
                       dict={dict}
                       profile={bootstrap.profile}
+                      passport={passportOverview}
                       saving={savingProfile}
-                      onSave={saveProfile}
+                      onSave={async (input) => {
+                        await saveProfile(input);
+                        await loadPassport();
+                      }}
+                      onOpenGame={handleOpenGame}
+                      onQuickLaunch={(g) => void handleLaunchGame(g)}
+                      onOpenAchievements={() => setActiveSection("achievements")}
+                      onUnpinShowcase={async (achId) => {
+                        await toggleAchShowcase(achId);
+                        await loadPassport();
+                      }}
                     />
                   ) : activeSection === "design-system" ? (
                     <DesignSystemView
@@ -836,6 +913,7 @@ export function App() {
                       }}
                     />
                   )}
+                  </Suspense>
                 </motion.div>
               </AnimatePresence>
             )}
