@@ -41,6 +41,7 @@ export type NavSection =
   | "game-details"
   | "achievements"
   | "playtime"
+  | "vault"
   | "downloads"
   | "profile"
   | "design-system"
@@ -68,6 +69,7 @@ export interface AppSettings {
   notificationPosition: NotificationPosition;
   achievementSound: boolean;
   inkMemoryEnabled: boolean;
+  autoBackupSaves: boolean;
   autoStartWindows: boolean;
   backgroundTracking: boolean;
   portableMode: boolean;
@@ -825,6 +827,80 @@ export interface PassportOverview {
   showcasedTrophies: AchievementRecord[];
   rareTrophies: AchievementRecord[];
   favoriteGames: GameCardItem[];
+}
+
+export interface SaveBackupRecord {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  platform: GamePlatform;
+  label: string;
+  archivePath: string;
+  sha256: string;
+  sizeBytes: number;
+  createdAt: string;
+  archiveExists: boolean;
+}
+
+export interface VaultGameEntry {
+  gameId: string;
+  title: string;
+  platform: GamePlatform;
+  saveGameDir: string | null;
+  backupCount: number;
+  totalBackupBytes: number;
+  latestBackupAt: string | null;
+}
+
+export interface VaultOverview {
+  vaultDir: string;
+  totalBackups: number;
+  totalSizeBytes: number;
+  protectedGamesCount: number;
+  games: VaultGameEntry[];
+  backups: SaveBackupRecord[];
+}
+
+export interface ResolvedSavePathCandidate {
+  path: string;
+  source: "configured" | "local_heuristic" | "pcgamingwiki" | string;
+  exists: boolean;
+  note: string;
+}
+
+export interface BackupVerifyResult {
+  backupId: string;
+  valid: boolean;
+  expectedSha256: string;
+  actualSha256: string | null;
+  message: string;
+}
+
+export interface RestoreBackupReport {
+  restoredBackupId: string;
+  targetDir: string;
+  restoredFilesCount: number;
+  safetySnapshotId: string | null;
+  safetySnapshotPath: string | null;
+}
+
+export interface LibraryBackupExportReport {
+  filePath: string;
+  gamesCount: number;
+  collectionsCount: number;
+  emulatorsCount: number;
+  achievementsCount: number;
+  bytesWritten: number;
+}
+
+export interface LibraryBackupImportReport {
+  gamesImported: number;
+  gamesSkipped: number;
+  collectionsImported: number;
+  emulatorsImported: number;
+  scanDirsImported: number;
+  achievementsImported: number;
+  unlocksImported: number;
 }
 
 export interface AppErrorPayload {

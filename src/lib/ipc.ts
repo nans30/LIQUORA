@@ -14,6 +14,7 @@ import type {
   AppBootstrap,
   ApplyManualMatchInput,
   AppSettings,
+  BackupVerifyResult,
   CollectionSummary,
   CreateEmulatorProfileInput,
   CreateLocalAchievementInput,
@@ -34,6 +35,8 @@ import type {
   ImportPlatformPlaytimeInput,
   ImportSummary,
   LaunchResult,
+  LibraryBackupExportReport,
+  LibraryBackupImportReport,
   LibraryFilterOptions,
   LibraryQueryInput,
   LibrarySummary,
@@ -49,6 +52,9 @@ import type {
   PlaytimeEventPayload,
   PlaytimePeriod,
   RecoveredSessionsReport,
+  ResolvedSavePathCandidate,
+  RestoreBackupReport,
+  SaveBackupRecord,
   SaveMetadataProvidersInput,
   SaveSteamIntegrationInput,
   ScanDirectory,
@@ -62,6 +68,7 @@ import type {
   UpdateProfileInput,
   UpsertMediaInput,
   UserProfile,
+  VaultOverview,
   VerificationReport,
 } from "@/types/ipc";
 
@@ -77,6 +84,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   notificationPosition: "bottom-right",
   achievementSound: true,
   inkMemoryEnabled: true,
+  autoBackupSaves: true,
   autoStartWindows: false,
   backgroundTracking: true,
   portableMode: false,
@@ -1269,6 +1277,69 @@ export async function getPassportOverview(): Promise<PassportOverview> {
     };
   }
   return invoke<PassportOverview>("get_passport_overview");
+}
+
+export async function getVaultOverview(): Promise<VaultOverview> {
+  if (!isTauriRuntime()) {
+    return {
+      vaultDir: "",
+      totalBackups: 0,
+      totalSizeBytes: 0,
+      protectedGamesCount: 0,
+      games: [],
+      backups: [],
+    };
+  }
+  return invoke<VaultOverview>("get_vault_overview");
+}
+
+export async function resolveGameSavePaths(
+  gameId: string,
+  includePcgamingwiki = true,
+): Promise<ResolvedSavePathCandidate[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<ResolvedSavePathCandidate[]>("resolve_game_save_paths", {
+    gameId,
+    includePcgamingwiki,
+  });
+}
+
+export async function setGameSaveDir(gameId: string, saveDir: string): Promise<void> {
+  await invoke<void>("set_game_save_dir", { gameId, saveDir });
+}
+
+export async function createSaveBackup(
+  gameId: string,
+  label?: string,
+): Promise<SaveBackupRecord> {
+  return invoke<SaveBackupRecord>("create_save_backup", {
+    gameId,
+    label: label ?? null,
+  });
+}
+
+export async function verifySaveBackup(backupId: string): Promise<BackupVerifyResult> {
+  return invoke<BackupVerifyResult>("verify_save_backup", { backupId });
+}
+
+export async function restoreSaveBackup(backupId: string): Promise<RestoreBackupReport> {
+  return invoke<RestoreBackupReport>("restore_save_backup", { backupId });
+}
+
+export async function deleteSaveBackup(backupId: string): Promise<void> {
+  await invoke<void>("delete_save_backup", { backupId });
+}
+
+export async function exportFullLibrary(
+  filePath: string,
+): Promise<LibraryBackupExportReport> {
+  return invoke<LibraryBackupExportReport>("export_full_library", { filePath });
+}
+
+export async function importFullLibrary(
+  filePath: string,
+): Promise<LibraryBackupImportReport> {
+  return invoke<LibraryBackupImportReport>("import_full_library", { filePath });
 }
 
 export async function minimizeWindow(): Promise<void> {
