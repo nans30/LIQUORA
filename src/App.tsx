@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { ToastViewport } from "@/components/ui/AchievementToast";
 import { ErrorState, LoadingState } from "@/components/ui/StateView";
+import { AchievementsView } from "@/features/achievements/AchievementsView";
 import { DesignSystemView } from "@/features/design-system/DesignSystemView";
 import { DownloadsView } from "@/features/downloads/DownloadsView";
 import { GameDetailsView } from "@/features/game-details/GameDetailsView";
@@ -24,12 +25,14 @@ import { SettingsView } from "@/features/settings/SettingsView";
 import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
+  subscribeAchievementUnlocked,
   subscribeDownloadsUpdated,
   subscribeDragDrop,
   subscribePlaytimeUpdated,
   subscribeScanDirChanged,
   toggleFullscreenWindow,
 } from "@/lib/ipc";
+import { useAchievementsStore } from "@/stores/achievementsStore";
 import { useAppStore } from "@/stores/appStore";
 import { useDownloadsStore } from "@/stores/downloadsStore";
 import { useLibraryStore } from "@/stores/libraryStore";
@@ -47,6 +50,7 @@ export function App() {
 
   const initialize = useAppStore((s) => s.initialize);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
+  const refreshBootstrapQuiet = useAppStore((s) => s.refreshBootstrapQuiet);
   const setActiveSection = useAppStore((s) => s.setActiveSection);
   const setSetting = useAppStore((s) => s.setSetting);
   const saveProfile = useAppStore((s) => s.saveProfile);
@@ -129,6 +133,29 @@ export function App() {
   const retryDownloadJob = useDownloadsStore((s) => s.retryJob);
   const clearDownloadHistory = useDownloadsStore((s) => s.clearHistory);
 
+  const achievementsOverview = useAchievementsStore((s) => s.overview);
+  const achievementsItems = useAchievementsStore((s) => s.items);
+  const achievementsQuery = useAchievementsStore((s) => s.query);
+  const achievementPlugins = useAchievementsStore((s) => s.plugins);
+  const achievementsLoading = useAchievementsStore((s) => s.loading);
+  const achievementsError = useAchievementsStore((s) => s.error);
+  const gameAchievements = useAchievementsStore((s) => s.gameAchievements);
+  const gameAchievementSummary = useAchievementsStore((s) => s.gameSummary);
+  const gameAchievementsLoading = useAchievementsStore((s) => s.gameLoading);
+  const loadAchievementsOverview = useAchievementsStore((s) => s.loadOverview);
+  const loadAchievementsList = useAchievementsStore((s) => s.loadList);
+  const loadAchievementPlugins = useAchievementsStore((s) => s.loadPlugins);
+  const loadGameAchievements = useAchievementsStore((s) => s.loadGameAchievements);
+  const createLocalAch = useAchievementsStore((s) => s.createLocal);
+  const updateAchProgress = useAchievementsStore((s) => s.updateProgress);
+  const deleteLocalAch = useAchievementsStore((s) => s.deleteLocal);
+  const toggleAchShowcase = useAchievementsStore((s) => s.toggleShowcase);
+  const syncSteamAch = useAchievementsStore((s) => s.syncSteam);
+  const scanLocalAchPlugins = useAchievementsStore((s) => s.scanPlugins);
+  const installLocalAchPlugin = useAchievementsStore((s) => s.installPlugin);
+  const toggleLocalAchPlugin = useAchievementsStore((s) => s.togglePlugin);
+  const deleteLocalAchPlugin = useAchievementsStore((s) => s.deletePlugin);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
@@ -165,6 +192,9 @@ export function App() {
       loadAnalytics(),
       refreshActiveSessions(),
       loadDownloads(),
+      loadAchievementsOverview(),
+      loadAchievementsList(),
+      loadAchievementPlugins(),
     ]);
     void checkBootRecovery().then((report) => {
       if (report.recoveredCount > 0) {
@@ -185,6 +215,9 @@ export function App() {
     loadAnalytics,
     refreshActiveSessions,
     loadDownloads,
+    loadAchievementsOverview,
+    loadAchievementsList,
+    loadAchievementPlugins,
     checkBootRecovery,
     pushToast,
   ]);
@@ -195,6 +228,7 @@ export function App() {
     let disposeWatch: (() => void) | null = null;
     let disposePlaytime: (() => void) | null = null;
     let disposeDownloads: (() => void) | null = null;
+    let disposeAchievements: (() => void) | null = null;
 
     void subscribeDragDrop({
       onEnter: () => setDragActive(true),
@@ -259,6 +293,7 @@ export function App() {
           description: "INK Pulse detected an active game process.",
         });
       } else if (payload.kind === "session_ended") {
+        void scanLocalAchPlugins(payload.gameId);
         pushToast({
           kind: payload.crashed ? "error" : "success",
           title: payload.crashed
@@ -284,11 +319,39 @@ export function App() {
       disposeDownloads = fn;
     });
 
+    void subscribeAchievementUnlocked((payload) => {
+      const soundEnabled = useAppStore.getState().bootstrap?.settings.achievementSound ?? true;
+      pushToast(
+        {
+          kind: "trophy",
+          title: payload.name,
+          description: `${payload.gameTitle}${payload.screenshotPath ? " · INK Memory saved" : ""}`,
+          rarity: payload.rarityTier,
+          xp: payload.xpValue,
+        },
+        { playSound: soundEnabled },
+      );
+      void Promise.all([
+        loadAchievementsOverview(),
+        loadAchievementsList(),
+        loadHome(),
+        loadLibrary(),
+        refreshBootstrapQuiet(),
+      ]);
+      if (selectedGameDetail?.id === payload.gameId) {
+        void openGameDetail(payload.gameId);
+        void loadGameAchievements(payload.gameId);
+      }
+    }).then((fn) => {
+      disposeAchievements = fn;
+    });
+
     return () => {
       disposeDrag?.();
       disposeWatch?.();
       disposePlaytime?.();
       disposeDownloads?.();
+      disposeAchievements?.();
     };
   }, [
     bootstrapped,
@@ -296,8 +359,13 @@ export function App() {
     pushToast,
     setActiveSection,
     refreshActiveSessions,
+    refreshBootstrapQuiet,
     loadAnalytics,
     loadDownloads,
+    loadAchievementsOverview,
+    loadAchievementsList,
+    loadGameAchievements,
+    scanLocalAchPlugins,
     loadHome,
     loadLibrary,
     openGameDetail,
@@ -341,6 +409,7 @@ export function App() {
   const handleOpenGame = (id: string) => {
     void openGameDetail(id);
     void loadGameSessions(id);
+    void loadGameAchievements(id);
     setActiveSection("game-details");
   };
 
@@ -550,6 +619,9 @@ export function App() {
                       collections={collections}
                       emulatorProfiles={emulatorProfiles}
                       sessions={gameSessions}
+                      achievements={gameAchievements}
+                      achievementSummary={gameAchievementSummary}
+                      achievementsLoading={gameAchievementsLoading}
                       loading={detailLoading}
                       error={detailError}
                       onBack={() => setActiveSection("library")}
@@ -598,9 +670,95 @@ export function App() {
                         setManualMatchTarget({ id: g.id, title: g.title })
                       }
                       onQueueMetadata={(g) => void handleQueueMetadata(g)}
+                      onSyncSteamAchievements={async (gid, force) => {
+                        const rep = await syncSteamAch(gid, force);
+                        await Promise.all([
+                          openGameDetail(gid),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                        return rep;
+                      }}
+                      onScanLocalAchievements={async (gid) => {
+                        const rep = await scanLocalAchPlugins(gid);
+                        await Promise.all([
+                          openGameDetail(gid),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                        return rep;
+                      }}
+                      onCreateLocalAchievement={async (input) => {
+                        const rec = await createLocalAch(input);
+                        await Promise.all([
+                          openGameDetail(input.gameId),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                        return rec;
+                      }}
+                      onUpdateAchievementProgress={async (input) => {
+                        const rec = await updateAchProgress(input);
+                        await Promise.all([
+                          openGameDetail(rec.gameId),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                        return rec;
+                      }}
+                      onDeleteLocalAchievement={async (achId, gid) => {
+                        await deleteLocalAch(achId, gid);
+                        await Promise.all([
+                          openGameDetail(gid),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                      }}
+                      onToggleAchievementShowcase={toggleAchShowcase}
                       onRetry={() => {
                         if (selectedGameDetail?.id) void openGameDetail(selectedGameDetail.id);
                       }}
+                    />
+                  ) : activeSection === "achievements" ? (
+                    <AchievementsView
+                      overview={achievementsOverview}
+                      items={achievementsItems}
+                      query={achievementsQuery}
+                      plugins={achievementPlugins}
+                      loading={achievementsLoading}
+                      error={achievementsError}
+                      onRefresh={() => {
+                        void loadAchievementsOverview();
+                        void loadAchievementsList();
+                        void loadAchievementPlugins();
+                      }}
+                      onChangeQuery={(patch) => void loadAchievementsList(patch)}
+                      onToggleShowcase={(id) => toggleAchShowcase(id)}
+                      onScanPlugins={async () => {
+                        const rep = await scanLocalAchPlugins();
+                        await Promise.all([loadHome(), loadLibrary(), refreshBootstrapQuiet()]);
+                        return rep;
+                      }}
+                      onInstallPlugin={async (json) => {
+                        await installLocalAchPlugin(json);
+                      }}
+                      onTogglePlugin={toggleLocalAchPlugin}
+                      onDeletePlugin={deleteLocalAchPlugin}
+                      onImported={async () => {
+                        await Promise.all([
+                          loadAchievementsOverview(),
+                          loadAchievementsList(),
+                          loadHome(),
+                          loadLibrary(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                      }}
+                      onOpenGame={handleOpenGame}
                     />
                   ) : activeSection === "playtime" ? (
                     <PlaytimeView

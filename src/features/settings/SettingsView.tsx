@@ -142,6 +142,13 @@ export function SettingsView({
             onChange={(v) => void onUpdateSetting("achievementSound", v)}
           />
           <ToggleSwitch
+            id="setting-ink-memory"
+            label={dict.settings.inkMemoryLabel}
+            description={dict.settings.inkMemoryDesc}
+            checked={settings.inkMemoryEnabled}
+            onChange={(v) => void onUpdateSetting("inkMemoryEnabled", v)}
+          />
+          <ToggleSwitch
             id="setting-background-tracking"
             label={dict.settings.backgroundTrackingLabel}
             description={dict.settings.backgroundTrackingDesc}

@@ -11,6 +11,7 @@ import {
   PulseIcon,
   SettingsIcon,
   SidebarToggleIcon,
+  TrophyIcon,
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
 import type { CollectionSummary, NavSection, UserProfile } from "@/types/ipc";
@@ -52,6 +53,11 @@ export function Sidebar({
   const mainItems: NavItemDef[] = [
     { id: "home", label: dict.nav.home, icon: <HomeIcon className="w-4 h-4 shrink-0" /> },
     { id: "library", label: dict.nav.library, icon: <LibraryIcon className="w-4 h-4 shrink-0" /> },
+    {
+      id: "achievements",
+      label: dict.nav.achievements,
+      icon: <TrophyIcon className="w-4 h-4 shrink-0" />,
+    },
     { id: "playtime", label: dict.nav.playtime, icon: <PulseIcon className="w-4 h-4 shrink-0" /> },
     {
       id: "downloads",

@@ -38,6 +38,13 @@ export default defineConfig({
           "vendor-react": ["react", "react-dom", "zustand"],
           "vendor-motion": ["motion"],
           "vendor-virtual": ["@tanstack/react-virtual"],
+          "vendor-tauri": [
+            "@tauri-apps/api/core",
+            "@tauri-apps/api/event",
+            "@tauri-apps/api/window",
+            "@tauri-apps/api/webview",
+            "@tauri-apps/plugin-dialog",
+          ],
         },
       },
     },

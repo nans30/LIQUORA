@@ -8,6 +8,7 @@ export interface Dictionary {
     utilitiesGroup: string;
     home: string;
     library: string;
+    achievements: string;
     playtime: string;
     downloads: string;
     profile: string;
@@ -130,6 +131,8 @@ export interface Dictionary {
     notificationPosDesc: string;
     achievementSoundLabel: string;
     achievementSoundDesc: string;
+    inkMemoryLabel: string;
+    inkMemoryDesc: string;
     backgroundTrackingLabel: string;
     backgroundTrackingDesc: string;
     autoStartLabel: string;
@@ -157,6 +160,7 @@ const EN: Dictionary = {
     utilitiesGroup: "System",
     home: "Home",
     library: "Library",
+    achievements: "INK Trophy",
     playtime: "INK Pulse",
     downloads: "Downloads",
     profile: "INK Passport",
@@ -282,6 +286,8 @@ const EN: Dictionary = {
     notificationPosDesc: "Choose which corner displays real-time trophy and system notifications.",
     achievementSoundLabel: "Achievement Unlock Sound",
     achievementSoundDesc: "Play a crisp synthesized chime when an INK Trophy unlocks.",
+    inkMemoryLabel: "INK Memory Auto-Capture",
+    inkMemoryDesc: "Automatically save a PNG screenshot when a local INK Trophy unlocks.",
     backgroundTrackingLabel: "Background Playtime Tracking",
     backgroundTrackingDesc: "Store background tracking preference for games launched outside LIQUORA (Phase 4).",
     autoStartLabel: "Start with Windows",
@@ -309,6 +315,7 @@ const ID: Dictionary = {
     utilitiesGroup: "Sistem",
     home: "Beranda",
     library: "Perpustakaan",
+    achievements: "INK Trophy",
     playtime: "INK Pulse",
     downloads: "Unduhan",
     profile: "INK Passport",
@@ -434,6 +441,8 @@ const ID: Dictionary = {
     notificationPosDesc: "Pilih sudut layar tempat notifikasi trophy dan sistem muncul.",
     achievementSoundLabel: "Suara Pembukaan Trophy",
     achievementSoundDesc: "Putar suara sintesis ringkas saat INK Trophy terbuka.",
+    inkMemoryLabel: "Tangkap Otomatis INK Memory",
+    inkMemoryDesc: "Simpan screenshot PNG otomatis setiap kali INK Trophy lokal terbuka.",
     backgroundTrackingLabel: "Pelacakan Playtime Latar Belakang",
     backgroundTrackingDesc: "Simpan preferensi pemantauan proses game yang dibuka di luar LIQUORA (Phase 4).",
     autoStartLabel: "Jalankan Saat Windows Menyala",

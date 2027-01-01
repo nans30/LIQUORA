@@ -23,6 +23,7 @@ interface AppStoreState {
 
   initialize: () => Promise<void>;
   refreshHealth: () => Promise<void>;
+  refreshBootstrapQuiet: () => Promise<void>;
   setActiveSection: (section: NavSection) => void;
   setSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<void>;
   saveProfile: (input: UpdateProfileInput) => Promise<void>;
@@ -62,6 +63,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       });
     } catch (err) {
       set({ refreshingHealth: false, error: extractErrorMessage(err) });
+    }
+  },
+
+  refreshBootstrapQuiet: async () => {
+    try {
+      const bootstrap = await getAppBootstrap();
+      set({ bootstrap });
+    } catch {
+      // Keep current bootstrap on transient error
     }
   },
 
