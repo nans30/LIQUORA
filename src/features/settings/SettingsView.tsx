@@ -338,6 +338,16 @@ export function SettingsView({
             <dt className="text-[#92929D]">Schema Migration</dt>
             <dd className="text-[#F5F5F5] tabular-nums">v{health.schemaVersion}</dd>
           </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-[#92929D]">Core Startup Latency</dt>
+            <dd className="text-[#F5F5F5] tabular-nums">{health.startupMs} ms</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-[#92929D]">Backend Process RSS</dt>
+            <dd className="text-[#F5F5F5] tabular-nums">
+              {health.processMemoryBytes > 0 ? formatBytes(health.processMemoryBytes) : "Browser preview"}
+            </dd>
+          </div>
         </dl>
       </Surface>
 

@@ -58,6 +58,7 @@ export interface SystemHealth {
   journalMode: string;
   startupMs: number;
   uptimeMs: number;
+  processMemoryBytes: number;
   tableCount: number;
   platformOs: string;
   offlineMode: boolean;

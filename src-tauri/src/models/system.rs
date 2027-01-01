@@ -10,6 +10,7 @@ pub struct SystemHealth {
     pub journal_mode: String,
     pub startup_ms: u64,
     pub uptime_ms: u64,
+    pub process_memory_bytes: u64,
     pub table_count: i64,
     pub platform_os: String,
     pub offline_mode: bool,

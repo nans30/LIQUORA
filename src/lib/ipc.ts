@@ -295,14 +295,15 @@ export async function getAppBootstrap(): Promise<AppBootstrap> {
     const visible = games.filter((g) => !g.isHidden);
     return {
       health: {
-        appVersion: "0.1.0",
+        appVersion: "1.0.0",
         databasePath: "Browser preview mode (SQLite active in desktop app)",
         databaseSizeBytes: 0,
-        schemaVersion: 1,
+        schemaVersion: 6,
         journalMode: "PREVIEW",
         startupMs: Math.round(performance.now()),
         uptimeMs: Math.round(performance.now()),
-        tableCount: 13,
+        processMemoryBytes: 0,
+        tableCount: 18,
         platformOs: "browser",
         offlineMode: true,
       },

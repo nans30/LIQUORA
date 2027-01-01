@@ -1,6 +1,6 @@
 [package]
 name = "liquora"
-version = "0.1.0"
+version = "1.0.0"
 description = "LIQUORA desktop game hub - All Your Games. One Flow."
 authors = ["LIQUORA Contributors"]
 edition = "2021"

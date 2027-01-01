@@ -1,4 +1,5 @@
 use rusqlite::Connection;
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::db::migrations::current_schema_version;
 use crate::error::AppResult;
@@ -62,6 +63,15 @@ pub fn get_system_health(conn: &Connection, state: &AppState) -> AppResult<Syste
         .map(|m| m.len())
         .unwrap_or(0);
 
+    let pid = Pid::from_u32(std::process::id());
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
+    let process_memory_bytes = sys.process(pid).map(|p| p.memory()).unwrap_or(0);
+
     Ok(SystemHealth {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         database_path: state.paths.database_file.display().to_string(),
@@ -70,6 +80,7 @@ pub fn get_system_health(conn: &Connection, state: &AppState) -> AppResult<Syste
         journal_mode: journal_mode.to_uppercase(),
         startup_ms: state.startup_ms,
         uptime_ms: state.uptime_ms(),
+        process_memory_bytes,
         table_count,
         platform_os: std::env::consts::OS.to_string(),
         offline_mode: true,
