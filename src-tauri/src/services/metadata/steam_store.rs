@@ -30,6 +30,8 @@ struct SteamAppDetailsData {
     release_date: Option<SteamReleaseDate>,
     genres: Option<Vec<SteamGenre>>,
     screenshots: Option<Vec<SteamScreenshot>>,
+    header_image: Option<String>,
+    background_raw: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -94,7 +96,84 @@ pub async fn fetch_steam_app_details(
         .text()
         .await
         .map_err(|e| AppError::Internal(format!("Steam appdetails read failed: {e}")))?;
-    parse_steam_app_details_json(app_id, &raw)
+    let mut payload = parse_steam_app_details_json(app_id, &raw)?;
+
+    // Resolve exact hashed 2024-2026+ Steam artwork (library_capsule_2x, library_hero_2x, library_logo)
+    if let Some((hashed_cover, hashed_hero, hashed_logo)) =
+        fetch_steam_store_browse_assets(client, app_id).await
+    {
+        if hashed_cover.is_some() {
+            payload.cover_url = hashed_cover;
+        }
+        if hashed_hero.is_some() {
+            payload.banner_url = hashed_hero;
+        }
+        if hashed_logo.is_some() {
+            payload.logo_url = hashed_logo;
+        }
+    }
+
+    Ok(payload)
+}
+
+async fn fetch_steam_store_browse_assets(
+    client: &reqwest::Client,
+    app_id: &str,
+) -> Option<(Option<String>, Option<String>, Option<String>)> {
+    let numeric_id: u64 = app_id.trim().parse().ok()?;
+    let input_json = serde_json::json!({
+        "ids": [{ "appid": numeric_id }],
+        "context": { "country_code": "US" },
+        "data_request": { "include_assets": true }
+    })
+    .to_string();
+
+    let resp = client
+        .get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")
+        .query(&[("input_json", input_json.as_str())])
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let body: serde_json::Value = resp.json().await.ok()?;
+    let assets = body.pointer("/response/store_items/0/assets")?;
+    let format_tpl = assets
+        .get("asset_url_format")
+        .and_then(serde_json::Value::as_str)?;
+
+    let resolve = |keys: &[&str]| -> Option<String> {
+        for &k in keys {
+            if let Some(file) = assets
+                .get(k)
+                .and_then(serde_json::Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+            {
+                let rel = format_tpl.replace("${FILENAME}", file);
+                return Some(format!(
+                    "https://shared.fastly.steamstatic.com/store_item_assets/{rel}"
+                ));
+            }
+        }
+        None
+    };
+
+    let cover = resolve(&[
+        "library_capsule_2x",
+        "library_capsule",
+        "main_capsule",
+        "header",
+    ]);
+    let hero = resolve(&[
+        "library_hero_2x",
+        "library_hero",
+        "page_background",
+        "header",
+    ]);
+    let logo = resolve(&["library_logo_2x", "library_logo"]);
+    Some((cover, hero, logo))
 }
 
 pub fn parse_steam_store_search_json(raw: &str) -> AppResult<Vec<MetadataSearchCandidate>> {
@@ -179,10 +258,13 @@ pub fn parse_steam_app_details_json(app_id: &str, raw: &str) -> AppResult<GameMe
         save_game_dir: None,
         cover_url: Some(format!(
             "https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/library_600x900_2x.jpg"
-        )),
-        banner_url: Some(format!(
-            "https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/library_hero.jpg"
-        )),
+        ))
+        .or_else(|| data.header_image.clone()),
+        banner_url: data.background_raw.clone().or_else(|| {
+            Some(format!(
+                "https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/library_hero.jpg"
+            ))
+        }),
         logo_url: Some(format!(
             "https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/logo.png"
         )),

@@ -133,7 +133,7 @@ pub async fn fetch_metadata_for_provider(
     provider: &str,
     external_id: &str,
 ) -> AppResult<GameMetadataPayload> {
-    let cache_key = format!("meta:{provider}:{external_id}");
+    let cache_key = format!("meta:v2:{provider}:{external_id}");
     if let Some(cached) = db.with_conn(|conn| downloads::get_cached_payload(conn, &cache_key))? {
         if let Ok(payload) = serde_json::from_str::<GameMetadataPayload>(&cached) {
             return Ok(payload);
