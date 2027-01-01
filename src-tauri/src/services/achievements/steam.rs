@@ -1,0 +1,565 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
+use chrono::DateTime;
+use rusqlite::{params, Connection};
+use serde::Deserialize;
+
+use crate::db::queries::achievements::{
+    check_and_award_inko_perfect, record_unlock, update_global_percent,
+    upsert_achievement_definition, UpsertAchievementDef,
+};
+use crate::db::queries::downloads::{get_cached_payload, put_cached_payload};
+use crate::db::Database;
+use crate::error::{AppError, AppResult};
+use crate::models::achievement::{AchievementUnlockedEvent, SteamAchievementSyncReport};
+
+const KEY_STEAM_ID: &str = "integration.steamId";
+const KEY_STEAM_API_KEY: &str = "integration.steamApiKey";
+
+#[derive(Debug, Clone)]
+pub struct SteamSchemaItem {
+    pub external_key: String,
+    pub display_name: String,
+    pub description: String,
+    pub icon_unlocked: Option<String>,
+    pub icon_locked: Option<String>,
+    pub hidden: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct SteamPlayerUnlockItem {
+    pub external_key: String,
+    pub achieved: bool,
+    pub unlocked_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SteamSchemaEnvelope {
+    game: Option<SteamSchemaGame>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SteamSchemaGame {
+    available_game_stats: Option<SteamAvailableStats>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SteamAvailableStats {
+    achievements: Option<Vec<SteamRawSchemaAch>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SteamRawSchemaAch {
+    name: String,
+    display_name: Option<String>,
+    description: Option<String>,
+    hidden: Option<i64>,
+    icon: Option<String>,
+    icongray: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GlobalPercentagesEnvelope {
+    achievementpercentages: Option<GlobalPercentagesBody>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GlobalPercentagesBody {
+    achievements: Option<Vec<GlobalPercentRaw>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GlobalPercentRaw {
+    name: String,
+    percent: serde_json::Value,
+}
+
+#[derive(Debug, Deserialize)]
+struct PlayerAchievementsEnvelope {
+    playerstats: Option<PlayerStatsBody>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PlayerStatsBody {
+    success: Option<bool>,
+    achievements: Option<Vec<PlayerAchievementRaw>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PlayerAchievementRaw {
+    apiname: String,
+    achieved: i64,
+    unlocktime: Option<i64>,
+}
+
+pub fn parse_steam_schema_json(raw: &str) -> AppResult<Vec<SteamSchemaItem>> {
+    let env: SteamSchemaEnvelope = serde_json::from_str(raw)?;
+    let list = env
+        .game
+        .and_then(|g| g.available_game_stats)
+        .and_then(|s| s.achievements)
+        .unwrap_or_default();
+
+    Ok(list
+        .into_iter()
+        .filter(|a| !a.name.trim().is_empty())
+        .map(|a| SteamSchemaItem {
+            display_name: a
+                .display_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(a.name.as_str())
+                .to_string(),
+            external_key: a.name,
+            description: a.description.unwrap_or_default().trim().to_string(),
+            icon_unlocked: a.icon.filter(|s| !s.trim().is_empty()),
+            icon_locked: a.icongray.filter(|s| !s.trim().is_empty()),
+            hidden: a.hidden.unwrap_or(0) != 0,
+        })
+        .collect())
+}
+
+pub fn parse_global_percentages_json(raw: &str) -> AppResult<HashMap<String, f64>> {
+    let env: GlobalPercentagesEnvelope = serde_json::from_str(raw)?;
+    let list = env
+        .achievementpercentages
+        .and_then(|b| b.achievements)
+        .unwrap_or_default();
+
+    let mut map = HashMap::with_capacity(list.len());
+    for item in list {
+        let parsed = match item.percent {
+            serde_json::Value::Number(n) => n.as_f64(),
+            serde_json::Value::String(s) => s.trim().parse::<f64>().ok(),
+            _ => None,
+        };
+        if let Some(pct) = parsed.filter(|v| v.is_finite() && *v >= 0.0) {
+            map.insert(item.name, (pct * 100.0).round() / 100.0);
+        }
+    }
+    Ok(map)
+}
+
+pub fn parse_player_achievements_json(raw: &str) -> AppResult<Vec<SteamPlayerUnlockItem>> {
+    let env: PlayerAchievementsEnvelope = serde_json::from_str(raw)?;
+    let Some(stats) = env.playerstats else {
+        return Ok(Vec::new());
+    };
+    if stats.success == Some(false) {
+        return Ok(Vec::new());
+    }
+    let list = stats.achievements.unwrap_or_default();
+    Ok(list
+        .into_iter()
+        .map(|a| {
+            let unlocked_at = a
+                .unlocktime
+                .filter(|&t| t > 0)
+                .and_then(|secs| DateTime::from_timestamp(secs, 0))
+                .map(|dt| dt.to_rfc3339());
+            SteamPlayerUnlockItem {
+                external_key: a.apiname,
+                achieved: a.achieved != 0,
+                unlocked_at,
+            }
+        })
+        .collect())
+}
+
+pub async fn sync_steam_game_achievements(
+    db: &Database,
+    game_id: &str,
+    force_refresh: bool,
+) -> AppResult<SteamAchievementSyncReport> {
+    let (app_id, steam_id, api_key) = db.with_conn(|conn| {
+        let app_id: Option<String> = conn
+            .query_row(
+                "SELECT platform_app_id FROM games WHERE id = ?1",
+                params![game_id],
+                |row| row.get(0),
+            )
+            .map_err(|_| AppError::NotFound(format!("game '{game_id}' not found")))?;
+
+        let sid = read_setting_string(conn, KEY_STEAM_ID)?.unwrap_or_default();
+        let key = read_setting_string(conn, KEY_STEAM_API_KEY)?
+            .or_else(|| {
+                std::env::var("STEAM_WEB_API_KEY")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or_default();
+        Ok((app_id.unwrap_or_default(), sid, key))
+    })?;
+
+    let app_id = app_id.trim();
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err(AppError::Validation(
+            "This game needs a numeric Steam AppID before syncing Steam achievements.".to_string(),
+        ));
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent("LIQUORA-Desktop/0.1")
+        .build()
+        .map_err(|e| AppError::Internal(format!("HTTP client init failed: {e}")))?;
+
+    let mut used_cache = false;
+
+    // 1. Global percentages (public Steam Web API, zero API key needed)
+    let pct_cache_key = format!("steam_ach_pct:{app_id}");
+    let cached_pct = if force_refresh {
+        None
+    } else {
+        db.with_conn(|conn| get_cached_payload(conn, &pct_cache_key))?
+    };
+
+    let percentages = if let Some(raw) = cached_pct {
+        used_cache = true;
+        parse_global_percentages_json(&raw).unwrap_or_default()
+    } else {
+        let resp = client
+            .get("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/")
+            .query(&[("gameid", app_id), ("format", "json")])
+            .send()
+            .await;
+
+        match resp {
+            Ok(r) if r.status().is_success() => {
+                let text = r.text().await.unwrap_or_default();
+                let _ = db.with_conn(|conn| {
+                    put_cached_payload(conn, &pct_cache_key, "steam_ach_pct", &text, 6)
+                });
+                parse_global_percentages_json(&text).unwrap_or_default()
+            }
+            _ => HashMap::new(),
+        }
+    };
+
+    // 2. Schema (requires Steam Web API key unless already cached)
+    let schema_cache_key = format!("steam_ach_schema:{app_id}");
+    let cached_schema = if force_refresh {
+        None
+    } else {
+        db.with_conn(|conn| get_cached_payload(conn, &schema_cache_key))?
+    };
+
+    let schema_items = if let Some(raw) = cached_schema {
+        used_cache = true;
+        parse_steam_schema_json(&raw)?
+    } else if !api_key.is_empty() {
+        let resp = client
+            .get("https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/")
+            .query(&[
+                ("key", api_key.as_str()),
+                ("appid", app_id),
+                ("format", "json"),
+            ])
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(format!("Steam schema request failed: {e}")))?;
+
+        if !resp.status().is_success() {
+            return Err(AppError::Internal(format!(
+                "Steam GetSchemaForGame returned HTTP {}",
+                resp.status()
+            )));
+        }
+
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AppError::Internal(format!("Steam schema read failed: {e}")))?;
+        let _ = db.with_conn(|conn| {
+            put_cached_payload(conn, &schema_cache_key, "steam_ach_schema", &text, 24)
+        });
+        parse_steam_schema_json(&text)?
+    } else if !percentages.is_empty() {
+        // Zero-key graceful fallback: register known keys from global percentages if no schema exists yet
+        percentages
+            .keys()
+            .map(|k| SteamSchemaItem {
+                external_key: k.clone(),
+                display_name: k.replace('_', " "),
+                description: "Configure a Steam Web API key in Settings -> Integrations to load full descriptions and icons.".to_string(),
+                icon_unlocked: None,
+                icon_locked: None,
+                hidden: false,
+            })
+            .collect()
+    } else {
+        return Err(AppError::Validation(
+            "Configure a Steam Web API key in Settings -> Integrations to fetch Steam achievement metadata.".to_string(),
+        ));
+    };
+
+    // 3. Official read-only player achievements (only when both SteamID64 + API key are set)
+    let player_unlocks = if !steam_id.is_empty() && !api_key.is_empty() {
+        let resp = client
+            .get("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/")
+            .query(&[
+                ("key", api_key.as_str()),
+                ("steamid", steam_id.as_str()),
+                ("appid", app_id),
+                ("format", "json"),
+            ])
+            .send()
+            .await;
+
+        match resp {
+            Ok(r) if r.status().is_success() => {
+                let text = r.text().await.unwrap_or_default();
+                parse_player_achievements_json(&text).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        }
+    } else {
+        Vec::new()
+    };
+
+    db.with_conn(|conn| {
+        apply_steam_sync_payload(
+            conn,
+            game_id,
+            &schema_items,
+            &percentages,
+            &player_unlocks,
+            used_cache,
+        )
+    })
+}
+
+pub fn apply_steam_sync_payload(
+    conn: &Connection,
+    game_id: &str,
+    schema_items: &[SteamSchemaItem],
+    percentages: &HashMap<String, f64>,
+    player_unlocks: &[SteamPlayerUnlockItem],
+    used_cache: bool,
+) -> AppResult<SteamAchievementSyncReport> {
+    let mut id_by_key: HashMap<String, String> = HashMap::with_capacity(schema_items.len());
+    let mut percentages_updated = 0usize;
+
+    for item in schema_items {
+        let pct = percentages.get(&item.external_key).copied();
+        if pct.is_some() {
+            percentages_updated += 1;
+        }
+        let id = upsert_achievement_definition(
+            conn,
+            &UpsertAchievementDef {
+                game_id: game_id.to_string(),
+                external_key: item.external_key.clone(),
+                source: "official_steam".to_string(),
+                name: item.display_name.clone(),
+                description: item.description.clone(),
+                icon_unlocked_path: item.icon_unlocked.clone(),
+                icon_locked_path: item.icon_locked.clone(),
+                global_unlock_percent: pct,
+                is_hidden: item.hidden,
+                max_progress: 1,
+            },
+        )?;
+        id_by_key.insert(item.external_key.clone(), id);
+    }
+
+    // Also update percentages for any existing official_steam achievements if schema was empty
+    if schema_items.is_empty() {
+        for (key, &pct) in percentages {
+            if update_global_percent(conn, game_id, "official_steam", key, pct)? {
+                percentages_updated += 1;
+            }
+        }
+    }
+
+    let mut newly_unlocked = 0usize;
+    let mut unlocked_events: Vec<AchievementUnlockedEvent> = Vec::new();
+
+    for unlock in player_unlocks {
+        if !unlock.achieved {
+            continue;
+        }
+        if let Some(ach_id) = id_by_key.get(&unlock.external_key) {
+            if let Some(ev) = record_unlock(conn, ach_id, unlock.unlocked_at.as_deref(), None)? {
+                newly_unlocked += 1;
+                unlocked_events.push(ev);
+            }
+        }
+    }
+
+    let mut inko_awarded = false;
+    if let Some(inko_ev) = check_and_award_inko_perfect(conn, game_id, None)? {
+        inko_awarded = true;
+        unlocked_events.push(inko_ev);
+    }
+
+    Ok(SteamAchievementSyncReport {
+        game_id: game_id.to_string(),
+        schema_count: schema_items.len(),
+        percentages_updated,
+        newly_unlocked,
+        inko_awarded,
+        used_cache,
+        unlocked_events,
+    })
+}
+
+fn read_setting_string(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+    let result: Result<String, rusqlite::Error> = conn.query_row(
+        "SELECT value_json FROM app_settings WHERE key = ?1",
+        params![key],
+        |row| row.get(0),
+    );
+    match result {
+        Ok(raw) => {
+            let parsed: serde_json::Value = serde_json::from_str(&raw)?;
+            Ok(parsed
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned))
+        }
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(err) => Err(AppError::Database(err)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::queries::achievements::{get_game_achievement_summary, list_achievements};
+    use crate::db::queries::games::insert_game;
+    use crate::models::achievement::AchievementQueryInput;
+    use crate::models::game::NewGameInput;
+
+    #[test]
+    fn parses_steam_schema_global_percentages_and_player_unlocks() {
+        let schema_raw = r#"{
+            "game": {
+                "availableGameStats": {
+                    "achievements": [
+                        {
+                            "name": "ACH_FIRST_BLOOD",
+                            "displayName": "First Blood",
+                            "description": "Win your first duel",
+                            "hidden": 0,
+                            "icon": "https://cdn.steam/icon1.jpg",
+                            "icongray": "https://cdn.steam/icon1_gray.jpg"
+                        },
+                        {
+                            "name": "ACH_SECRET_BOSS",
+                            "displayName": "Shadow Sovereign",
+                            "description": "Defeat the hidden boss",
+                            "hidden": 1,
+                            "icon": "https://cdn.steam/icon2.jpg",
+                            "icongray": "https://cdn.steam/icon2_gray.jpg"
+                        }
+                    ]
+                }
+            }
+        }"#;
+
+        let pct_raw = r#"{
+            "achievementpercentages": {
+                "achievements": [
+                    { "name": "ACH_FIRST_BLOOD", "percent": 68.4 },
+                    { "name": "ACH_SECRET_BOSS", "percent": "0.75" }
+                ]
+            }
+        }"#;
+
+        let player_raw = r#"{
+            "playerstats": {
+                "success": true,
+                "achievements": [
+                    { "apiname": "ACH_FIRST_BLOOD", "achieved": 1, "unlocktime": 1735600000 },
+                    { "apiname": "ACH_SECRET_BOSS", "achieved": 1, "unlocktime": 1735603600 }
+                ]
+            }
+        }"#;
+
+        let schema = parse_steam_schema_json(schema_raw).expect("schema");
+        let pcts = parse_global_percentages_json(pct_raw).expect("pcts");
+        let unlocks = parse_player_achievements_json(player_raw).expect("unlocks");
+
+        assert_eq!(schema.len(), 2);
+        assert!(schema[1].hidden);
+        assert_eq!(pcts.get("ACH_SECRET_BOSS"), Some(&0.75));
+        assert_eq!(unlocks.len(), 2);
+        assert!(unlocks[0].unlocked_at.is_some());
+
+        let db = Database::open_in_memory().expect("db");
+        let game = db
+            .with_conn(|conn| {
+                insert_game(
+                    conn,
+                    &NewGameInput {
+                        title: "Hades".to_string(),
+                        platform: "steam".to_string(),
+                        platform_app_id: Some("1145360".to_string()),
+                        executable_path: None,
+                        install_dir: None,
+                        launch_args: None,
+                        emulator_profile_id: None,
+                        rom_path: None,
+                        launch_uri: Some("steam://rungameid/1145360".to_string()),
+                        game_size_bytes: None,
+                        description: None,
+                        developer: None,
+                        publisher: None,
+                        release_date: None,
+                        release_year: None,
+                        genres: None,
+                        game_version: None,
+                        save_game_dir: None,
+                        cover_path: None,
+                        banner_path: None,
+                        logo_path: None,
+                    },
+                )
+            })
+            .expect("insert game");
+
+        let report = db
+            .with_conn(|conn| {
+                apply_steam_sync_payload(conn, &game.id, &schema, &pcts, &unlocks, false)
+            })
+            .expect("apply");
+
+        assert_eq!(report.schema_count, 2);
+        assert_eq!(report.percentages_updated, 2);
+        assert_eq!(report.newly_unlocked, 2);
+        assert!(report.inko_awarded);
+
+        let list = db
+            .with_conn(|conn| {
+                list_achievements(
+                    conn,
+                    &AchievementQueryInput {
+                        game_id: Some(game.id.clone()),
+                        ..Default::default()
+                    },
+                )
+            })
+            .expect("list");
+        let boss = list
+            .iter()
+            .find(|a| a.external_key == "ACH_SECRET_BOSS")
+            .expect("boss");
+        assert_eq!(boss.rarity_tier, "legendary");
+        assert_eq!(boss.xp_value, 200);
+        assert_eq!(boss.source, "official_steam");
+
+        let summary = db
+            .with_conn(|conn| get_game_achievement_summary(conn, &game.id))
+            .expect("summary");
+        assert!(summary.is_perfect_game);
+        assert!(summary.has_inko_trophy);
+        // 10 (Bronze) + 200 (Legendary) + 500 (INKO) = 710 XP
+        assert_eq!(summary.earned_xp, 710);
+    }
+}
