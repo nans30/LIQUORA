@@ -9,6 +9,7 @@ use crate::db::queries::sessions;
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::models::playtime::RecoveredSessionsReport;
+use crate::services::desktop::{is_portable_mode_active, DiscordRpcManager};
 use crate::services::download_manager::DownloadManager;
 use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::services::watcher::DirectoryWatcher;
@@ -23,12 +24,25 @@ pub struct AppPaths {
 
 impl AppPaths {
     pub fn resolve() -> AppResult<Self> {
-        let project_dirs = ProjectDirs::from("app", "liquora", "LIQUORA").ok_or_else(|| {
-            AppError::Internal("unable to resolve platform application directories".to_string())
-        })?;
+        let (data_dir, cache_dir) = if is_portable_mode_active() {
+            let exe_dir = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(PathBuf::from))
+                .unwrap_or_else(|| PathBuf::from("."));
+            let portable_root = exe_dir.join("data");
+            (portable_root.clone(), portable_root.join("cache"))
+        } else {
+            let project_dirs = ProjectDirs::from("app", "liquora", "LIQUORA").ok_or_else(|| {
+                AppError::Internal(
+                    "unable to resolve platform application directories".to_string(),
+                )
+            })?;
+            (
+                project_dirs.data_dir().to_path_buf(),
+                project_dirs.cache_dir().to_path_buf(),
+            )
+        };
 
-        let data_dir = project_dirs.data_dir().to_path_buf();
-        let cache_dir = project_dirs.cache_dir().to_path_buf();
         let log_dir = data_dir.join("logs");
         let database_file = data_dir.join("liquora.db");
 
@@ -47,6 +61,7 @@ pub struct AppState {
     pub watcher: DirectoryWatcher,
     pub playtime_tracker: Arc<PlaytimeTracker>,
     pub download_manager: Arc<DownloadManager>,
+    pub discord_rpc: Arc<DiscordRpcManager>,
     pub recovered_on_boot: RecoveredSessionsReport,
     pub started_at: Instant,
     pub startup_ms: u64,
@@ -77,6 +92,7 @@ impl AppState {
             watcher: DirectoryWatcher::new(),
             playtime_tracker: Arc::new(PlaytimeTracker::new()),
             download_manager: Arc::new(DownloadManager::new()),
+            discord_rpc: Arc::new(DiscordRpcManager::new()),
             recovered_on_boot,
             started_at,
             startup_ms,
