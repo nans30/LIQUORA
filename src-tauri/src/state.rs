@@ -33,9 +33,7 @@ impl AppPaths {
             (portable_root.clone(), portable_root.join("cache"))
         } else {
             let project_dirs = ProjectDirs::from("app", "liquora", "LIQUORA").ok_or_else(|| {
-                AppError::Internal(
-                    "unable to resolve platform application directories".to_string(),
-                )
+                AppError::Internal("unable to resolve platform application directories".to_string())
             })?;
             (
                 project_dirs.data_dir().to_path_buf(),

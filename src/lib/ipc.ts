@@ -18,6 +18,7 @@ import type {
   CollectionSummary,
   CreateEmulatorProfileInput,
   CreateLocalAchievementInput,
+  DesktopIntegrationStatus,
   DetectedGameCandidate,
   DownloadJobRecord,
   DownloadsOverview,
@@ -34,6 +35,7 @@ import type {
   ImportPlatformGameInput,
   ImportPlatformPlaytimeInput,
   ImportSummary,
+  InkHuntOverview,
   LaunchResult,
   LibraryBackupExportReport,
   LibraryBackupImportReport,
@@ -62,6 +64,7 @@ import type {
   SteamIntegrationConfig,
   SteamPlaytimeSyncReport,
   SystemHealth,
+  ThemeDefinition,
   UpdateAchievementProgressInput,
   UpdateEmulatorProfileInput,
   UpdateGameInput,
@@ -70,6 +73,7 @@ import type {
   UserProfile,
   VaultOverview,
   VerificationReport,
+  WorkshopOverview,
 } from "@/types/ipc";
 
 const FALLBACK_SETTINGS_KEY = "liquora_preview_settings_v1";
@@ -87,6 +91,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoBackupSaves: true,
   autoStartWindows: false,
   backgroundTracking: true,
+  minimizeToTray: false,
+  discordRpcEnabled: false,
   portableMode: false,
 };
 
@@ -1340,6 +1346,108 @@ export async function importFullLibrary(
   filePath: string,
 ): Promise<LibraryBackupImportReport> {
   return invoke<LibraryBackupImportReport>("import_full_library", { filePath });
+}
+
+export async function getWorkshopOverview(): Promise<WorkshopOverview> {
+  if (!isTauriRuntime()) {
+    return {
+      pluginsDir: "",
+      activeThemeId: "liquora-obsidian",
+      themes: [
+        {
+          id: "liquora-obsidian",
+          name: "LIQUORA Obsidian",
+          author: "LIQUORA Core",
+          description: "Official dark obsidian palette with Ink Cyan and Electric Violet cues.",
+          builtIn: true,
+          palette: {
+            bgMain: "#0A0A0C",
+            bgSecondary: "#121216",
+            bgCard: "#1A1A20",
+            textPrimary: "#F5F5F5",
+            textSecondary: "#92929D",
+            accentCyan: "#00E5FF",
+            accentPurple: "#8B5CF6",
+          },
+        },
+      ],
+      plugins: [],
+    };
+  }
+  return invoke<WorkshopOverview>("get_workshop_overview");
+}
+
+export async function setActiveTheme(themeId: string): Promise<ThemeDefinition> {
+  return invoke<ThemeDefinition>("set_active_theme", { themeId });
+}
+
+export async function installCustomTheme(themeJson: string): Promise<ThemeDefinition> {
+  return invoke<ThemeDefinition>("install_custom_theme", { themeJson });
+}
+
+export async function deleteCustomTheme(themeId: string): Promise<void> {
+  await invoke<void>("delete_custom_theme", { themeId });
+}
+
+export async function getInkHuntOverview(): Promise<InkHuntOverview> {
+  if (!isTauriRuntime()) {
+    return {
+      weekKey: "2027-W01",
+      weekStartDate: "",
+      weekEndDate: "",
+      completedCount: 0,
+      claimedCount: 0,
+      totalCount: 0,
+      weeklyXpEarned: 0,
+      totalHuntXpAllTime: 0,
+      challenges: [],
+    };
+  }
+  return invoke<InkHuntOverview>("get_ink_hunt_overview");
+}
+
+export async function claimInkHuntChallenge(challengeId: string): Promise<InkHuntOverview> {
+  return invoke<InkHuntOverview>("claim_ink_hunt_challenge", { challengeId });
+}
+
+export async function getDesktopStatus(): Promise<DesktopIntegrationStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      autoStartEnabled: false,
+      portableActive: false,
+      portableFlagPath: "",
+      discordRpcEnabled: false,
+      discordConnected: false,
+      minimizeToTray: false,
+      trayActive: false,
+    };
+  }
+  return invoke<DesktopIntegrationStatus>("get_desktop_status");
+}
+
+export async function updateDiscordPresence(
+  gameTitle?: string | null,
+  stateText?: string,
+): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>("update_discord_presence", {
+    gameTitle: gameTitle ?? null,
+    stateText: stateText ?? null,
+  });
+}
+
+export async function hideWindowToTray(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("hide_window_to_tray");
+}
+
+export async function subscribeBigPictureToggle(
+  handler: () => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  return listen("liquora://toggle-big-picture", () => {
+    handler();
+  });
 }
 
 export async function minimizeWindow(): Promise<void> {

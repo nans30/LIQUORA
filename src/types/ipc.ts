@@ -42,6 +42,7 @@ export type NavSection =
   | "achievements"
   | "playtime"
   | "vault"
+  | "workshop"
   | "downloads"
   | "profile"
   | "design-system"
@@ -72,6 +73,8 @@ export interface AppSettings {
   autoBackupSaves: boolean;
   autoStartWindows: boolean;
   backgroundTracking: boolean;
+  minimizeToTray: boolean;
+  discordRpcEnabled: boolean;
   portableMode: boolean;
 }
 
@@ -901,6 +904,81 @@ export interface LibraryBackupImportReport {
   scanDirsImported: number;
   achievementsImported: number;
   unlocksImported: number;
+}
+
+export interface ThemePalette {
+  bgMain: string;
+  bgSecondary: string;
+  bgCard: string;
+  textPrimary: string;
+  textSecondary: string;
+  accentCyan: string;
+  accentPurple: string;
+}
+
+export interface ThemeDefinition {
+  id: string;
+  name: string;
+  author: string;
+  description: string;
+  builtIn: boolean;
+  palette: ThemePalette;
+}
+
+export interface WorkshopPluginRecord {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  kind: string;
+  entryPath: string;
+  enabled: boolean;
+  sandboxMode: string;
+  installedAt: string;
+}
+
+export interface WorkshopOverview {
+  pluginsDir: string;
+  activeThemeId: string;
+  themes: ThemeDefinition[];
+  plugins: WorkshopPluginRecord[];
+}
+
+export interface InkHuntChallenge {
+  id: string;
+  weekKey: string;
+  title: string;
+  description: string;
+  category: string;
+  currentValue: number;
+  targetValue: number;
+  unit: string;
+  xpReward: number;
+  completed: boolean;
+  claimed: boolean;
+  claimedAt: string | null;
+}
+
+export interface InkHuntOverview {
+  weekKey: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  completedCount: number;
+  claimedCount: number;
+  totalCount: number;
+  weeklyXpEarned: number;
+  totalHuntXpAllTime: number;
+  challenges: InkHuntChallenge[];
+}
+
+export interface DesktopIntegrationStatus {
+  autoStartEnabled: boolean;
+  portableActive: boolean;
+  portableFlagPath: string;
+  discordRpcEnabled: boolean;
+  discordConnected: boolean;
+  minimizeToTray: boolean;
+  trayActive: boolean;
 }
 
 export interface AppErrorPayload {
