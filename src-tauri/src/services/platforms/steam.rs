@@ -299,6 +299,100 @@ pub fn parse_loginusers_vdf(content: &str) -> Option<LocalSteamAccount> {
         .or_else(|| accounts.into_iter().next())
 }
 
+pub fn detect_local_steam_apps_from_userdata() -> Vec<(u64, i64)> {
+    let Some(steam_root) = locate_steam_root() else {
+        return Vec::new();
+    };
+    let userdata = steam_root.join("userdata");
+    let Ok(entries) = fs::read_dir(&userdata) else {
+        return Vec::new();
+    };
+
+    let mut by_app: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
+    for entry in entries.flatten() {
+        let cfg = entry.path().join("config").join("localconfig.vdf");
+        let Ok(raw) = fs::read_to_string(&cfg) else {
+            continue;
+        };
+        for (appid, mins) in parse_localconfig_apps_vdf(&raw) {
+            let slot = by_app.entry(appid).or_insert(0);
+            if mins > *slot {
+                *slot = mins;
+            }
+        }
+    }
+
+    let mut out: Vec<(u64, i64)> = by_app.into_iter().collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
+pub fn parse_localconfig_apps_vdf(content: &str) -> Vec<(u64, i64)> {
+    let mut results = Vec::new();
+    let mut stack: Vec<String> = Vec::new();
+    let mut pending_section: Option<String> = None;
+    let mut current_appid: Option<u64> = None;
+    let mut current_playtime: i64 = 0;
+    let mut in_apps_depth: Option<usize> = None;
+
+    for raw_line in content.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        if line == "{" {
+            let name = pending_section.take().unwrap_or_default();
+            stack.push(name.clone());
+            if in_apps_depth.is_none() && name.eq_ignore_ascii_case("apps") {
+                in_apps_depth = Some(stack.len());
+            } else if let Some(apps_d) = in_apps_depth {
+                if stack.len() == apps_d + 1 {
+                    if let Ok(id) = name.parse::<u64>() {
+                        if id > 0 {
+                            current_appid = Some(id);
+                            current_playtime = 0;
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        if line == "}" {
+            if let Some(apps_d) = in_apps_depth {
+                if stack.len() == apps_d + 1 {
+                    if let Some(id) = current_appid.take() {
+                        results.push((id, current_playtime));
+                    }
+                    current_playtime = 0;
+                } else if stack.len() == apps_d {
+                    in_apps_depth = None;
+                }
+            }
+            stack.pop();
+            continue;
+        }
+
+        let tokens = extract_quoted_tokens(line);
+        if tokens.len() == 1 {
+            pending_section = Some(tokens[0].clone());
+        } else if tokens.len() >= 2 {
+            pending_section = None;
+            if let Some(apps_d) = in_apps_depth {
+                if stack.len() == apps_d + 1
+                    && current_appid.is_some()
+                    && tokens[0].eq_ignore_ascii_case("playtime")
+                {
+                    if let Ok(mins) = tokens[1].trim().parse::<i64>() {
+                        current_playtime = mins.max(0);
+                    }
+                }
+            }
+        }
+    }
+
+    results
+}
+
 fn locate_steam_root() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
@@ -353,6 +447,40 @@ fn locate_steam_root() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_localconfig_apps_vdf_with_playtime() {
+        let vdf = r#"
+        "UserLocalConfigStore"
+        {
+            "Software"
+            {
+                "Valve"
+                {
+                    "Steam"
+                    {
+                        "apps"
+                        {
+                            "218620"
+                            {
+                                "LastPlayed" "1798280000"
+                                "Playtime" "420"
+                            }
+                            "367520"
+                            {
+                                "LastPlayed" "1798200000"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "#;
+        let apps = parse_localconfig_apps_vdf(vdf);
+        assert_eq!(apps.len(), 2);
+        assert_eq!(apps[0], (218620, 420));
+        assert_eq!(apps[1], (367520, 0));
+    }
 
     #[test]
     fn parses_loginusers_vdf_and_picks_most_recent_steam_account() {

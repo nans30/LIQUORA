@@ -15,6 +15,7 @@ use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::models::achievement::{AchievementUnlockedEvent, SteamAchievementSyncReport};
 use crate::services::metadata::steam_store;
+use crate::services::platforms::steam as steam_platform;
 use crate::services::scanner::clean_title_from_name;
 
 const KEY_STEAM_ID: &str = "integration.steamId";
@@ -189,7 +190,9 @@ pub async fn sync_steam_game_achievements(
                 )
                 .map_err(|_| AppError::NotFound(format!("game '{game_id}' not found")))?;
 
-            let sid = read_setting_string(conn, KEY_STEAM_ID)?.unwrap_or_default();
+            let sid = read_setting_string(conn, KEY_STEAM_ID)?
+                .or_else(|| steam_platform::detect_local_steam_account().map(|a| a.steam_id))
+                .unwrap_or_default();
             let key = read_setting_string(conn, KEY_STEAM_API_KEY)?
                 .or_else(|| {
                     std::env::var("STEAM_WEB_API_KEY")
@@ -292,7 +295,16 @@ pub async fn sync_steam_game_achievements(
 
     let mut used_cache = false;
 
-    // 1. Global percentages (public Steam Web API, zero API key needed)
+    // 0. Zero-API-Key Public Steam SSR Achievements (schema + icons + global % + user unlocked trophies!)
+    let ssr_bundle = if !steam_id.is_empty() && steam_id.chars().all(|c| c.is_ascii_digit()) {
+        fetch_public_steam_ssr_achievements(&client, &steam_id, app_id)
+            .await
+            .ok()
+    } else {
+        None
+    };
+
+    // 1. Global percentages (public Steam Web API, zero API key needed, or SSR bundle)
     let pct_cache_key = format!("steam_ach_pct:{app_id}");
     let cached_pct = if force_refresh {
         None
@@ -300,29 +312,41 @@ pub async fn sync_steam_game_achievements(
         db.with_conn(|conn| get_cached_payload(conn, &pct_cache_key))?
     };
 
-    let percentages = if let Some(raw) = cached_pct {
-        used_cache = true;
-        parse_global_percentages_json(&raw).unwrap_or_default()
-    } else {
-        let resp = client
-            .get("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/")
-            .query(&[("gameid", app_id), ("format", "json")])
-            .send()
-            .await;
-
-        match resp {
-            Ok(r) if r.status().is_success() => {
-                let text = r.text().await.unwrap_or_default();
-                let _ = db.with_conn(|conn| {
-                    put_cached_payload(conn, &pct_cache_key, "steam_ach_pct", &text, 6)
-                });
-                parse_global_percentages_json(&text).unwrap_or_default()
-            }
-            _ => HashMap::new(),
+    let mut percentages = if let Some(ref ssr) = ssr_bundle {
+        if !ssr.percentages.is_empty() {
+            ssr.percentages.clone()
+        } else {
+            HashMap::new()
         }
+    } else {
+        HashMap::new()
     };
 
-    // 2. Schema (requires Steam Web API key unless already cached)
+    if percentages.is_empty() {
+        percentages = if let Some(raw) = cached_pct {
+            used_cache = true;
+            parse_global_percentages_json(&raw).unwrap_or_default()
+        } else {
+            let resp = client
+                .get("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/")
+                .query(&[("gameid", app_id), ("format", "json")])
+                .send()
+                .await;
+
+            match resp {
+                Ok(r) if r.status().is_success() => {
+                    let text = r.text().await.unwrap_or_default();
+                    let _ = db.with_conn(|conn| {
+                        put_cached_payload(conn, &pct_cache_key, "steam_ach_pct", &text, 6)
+                    });
+                    parse_global_percentages_json(&text).unwrap_or_default()
+                }
+                _ => HashMap::new(),
+            }
+        };
+    }
+
+    // 2. Schema (SSR public schema_v2 works with ZERO API key; falls back to Steam Web API or cache)
     let schema_cache_key = format!("steam_ach_schema:{app_id}");
     let cached_schema = if force_refresh {
         None
@@ -330,7 +354,16 @@ pub async fn sync_steam_game_achievements(
         db.with_conn(|conn| get_cached_payload(conn, &schema_cache_key))?
     };
 
-    let schema_items = if let Some(raw) = cached_schema {
+    let schema_items = if let Some(ref ssr) = ssr_bundle {
+        if !ssr.schema.is_empty() {
+            ssr.schema.clone()
+        } else if let Some(raw) = cached_schema {
+            used_cache = true;
+            parse_steam_schema_json(&raw)?
+        } else {
+            Vec::new()
+        }
+    } else if let Some(raw) = cached_schema {
         used_cache = true;
         parse_steam_schema_json(&raw)?
     } else if !api_key.is_empty() {
@@ -380,7 +413,21 @@ pub async fn sync_steam_game_achievements(
     };
 
     // 3. Official read-only player achievements (strictly for official Steam games only)
-    let player_unlocks = if is_official_steam_game && !steam_id.is_empty() && !api_key.is_empty() {
+    // Uses public SSR unlocked trophies first (zero API key!) or official Steam Web API if key is set.
+    let mut player_unlocks = if is_official_steam_game {
+        ssr_bundle
+            .as_ref()
+            .map(|s| s.unlocks.clone())
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
+    if is_official_steam_game
+        && player_unlocks.is_empty()
+        && !steam_id.is_empty()
+        && !api_key.is_empty()
+    {
         let resp = client
             .get("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/")
             .query(&[
@@ -392,16 +439,13 @@ pub async fn sync_steam_game_achievements(
             .send()
             .await;
 
-        match resp {
-            Ok(r) if r.status().is_success() => {
+        if let Ok(r) = resp {
+            if r.status().is_success() {
                 let text = r.text().await.unwrap_or_default();
-                parse_player_achievements_json(&text).unwrap_or_default()
+                player_unlocks = parse_player_achievements_json(&text).unwrap_or_default();
             }
-            _ => Vec::new(),
         }
-    } else {
-        Vec::new()
-    };
+    }
 
     db.with_conn(|conn| {
         apply_steam_sync_payload_with_source(
@@ -508,6 +552,217 @@ pub fn apply_steam_sync_payload_with_source(
         inko_awarded,
         used_cache,
         unlocked_events,
+    })
+}
+
+struct PublicSteamSsrBundle {
+    schema: Vec<SteamSchemaItem>,
+    percentages: HashMap<String, f64>,
+    unlocks: Vec<SteamPlayerUnlockItem>,
+}
+
+async fn fetch_public_steam_ssr_achievements(
+    client: &reqwest::Client,
+    steam_id: &str,
+    app_id: &str,
+) -> AppResult<PublicSteamSsrBundle> {
+    let url =
+        format!("https://steamcommunity.com/profiles/{steam_id}/stats/{app_id}/achievements/");
+    let resp = client.get(&url).send().await.map_err(|e| {
+        AppError::Internal(format!("Steam public achievements request failed: {e}"))
+    })?;
+
+    if !resp.status().is_success() {
+        return Err(AppError::Internal(format!(
+            "Steam public achievements returned HTTP {}",
+            resp.status()
+        )));
+    }
+
+    let html = resp
+        .text()
+        .await
+        .map_err(|e| AppError::Internal(format!("Steam public achievements read failed: {e}")))?;
+    parse_public_steam_ssr_achievements(&html, app_id)
+}
+
+fn parse_public_steam_ssr_achievements(
+    html: &str,
+    app_id: &str,
+) -> AppResult<PublicSteamSsrBundle> {
+    let marker = r#"type="application/json""#;
+    let start_tag = html
+        .find(marker)
+        .ok_or_else(|| AppError::NotFound("Steam SSR JSON payload not found".into()))?;
+    let after_marker = &html[start_tag..];
+    let gt = after_marker
+        .find('>')
+        .ok_or_else(|| AppError::NotFound("Steam SSR JSON tag malformed".into()))?;
+    let body_start = &after_marker[gt + 1..];
+    let end_tag = body_start
+        .find("</script>")
+        .ok_or_else(|| AppError::NotFound("Steam SSR JSON closing script not found".into()))?;
+    let outer: serde_json::Value = serde_json::from_str(&body_start[..end_tag])?;
+
+    let query_data_str = outer
+        .pointer("/renderContext/queryData")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| AppError::NotFound("Steam SSR queryData missing".into()))?;
+    let qd: serde_json::Value = serde_json::from_str(query_data_str)?;
+    let queries = qd
+        .get("queries")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    let mut internal_to_api: HashMap<String, String> = HashMap::new();
+    let mut schema: Vec<SteamSchemaItem> = Vec::new();
+    let mut raw_pct_by_internal: HashMap<String, f64> = HashMap::new();
+    let mut raw_unlocks_by_internal: Vec<(String, Option<i64>)> = Vec::new();
+
+    for q in &queries {
+        let key_joined = q
+            .get("queryKey")
+            .and_then(serde_json::Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| {
+                        v.as_str()
+                            .map(ToOwned::to_owned)
+                            .or_else(|| v.as_u64().map(|n| n.to_string()))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("/")
+            })
+            .unwrap_or_default();
+
+        let Some(data) = q.pointer("/state/data") else {
+            continue;
+        };
+
+        if key_joined.contains("schema_v2") {
+            if let Some(groups) = data.get("groups").and_then(serde_json::Value::as_array) {
+                for g in groups {
+                    if let Some(achs) = g.get("achievements").and_then(serde_json::Value::as_array)
+                    {
+                        for a in achs {
+                            let api_name = a
+                                .get("api_name")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .trim()
+                                .to_string();
+                            if api_name.is_empty() {
+                                continue;
+                            }
+                            if let Some(ik) =
+                                a.get("internal_key").and_then(serde_json::Value::as_u64)
+                            {
+                                internal_to_api.insert(ik.to_string(), api_name.clone());
+                            }
+                            let display_name = a
+                                .get("name")
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .unwrap_or(&api_name)
+                                .to_string();
+                            let description = a
+                                .get("description")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .trim()
+                                .to_string();
+                            let hidden = a
+                                .get("hidden")
+                                .and_then(serde_json::Value::as_bool)
+                                .unwrap_or(false);
+                            let icon_unlocked = a
+                                .get("icon_achieved")
+                                .and_then(serde_json::Value::as_str)
+                                .filter(|s| !s.trim().is_empty())
+                                .map(|file| {
+                                    format!(
+                                        "https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/{app_id}/{file}"
+                                    )
+                                });
+                            let icon_locked = a
+                                .get("icon_unachieved")
+                                .and_then(serde_json::Value::as_str)
+                                .filter(|s| !s.trim().is_empty())
+                                .map(|file| {
+                                    format!(
+                                        "https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/{app_id}/{file}"
+                                    )
+                                });
+                            schema.push(SteamSchemaItem {
+                                external_key: api_name,
+                                display_name,
+                                description,
+                                icon_unlocked,
+                                icon_locked,
+                                hidden,
+                            });
+                        }
+                    }
+                }
+            }
+        } else if key_joined.contains("globalpercentages") {
+            if let Some(map) = data
+                .get("percentages")
+                .and_then(serde_json::Value::as_object)
+            {
+                for (ik, val) in map {
+                    if let Some(pct) = val.as_f64().filter(|v| v.is_finite() && *v >= 0.0) {
+                        raw_pct_by_internal.insert(ik.clone(), (pct * 100.0).round() / 100.0);
+                    }
+                }
+            }
+        } else if key_joined.contains("user_achievements") {
+            if let Some(map) = data
+                .get("achievements")
+                .and_then(serde_json::Value::as_object)
+            {
+                for (ik, entry) in map {
+                    let unlocked = entry
+                        .get("unlocked")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false);
+                    if unlocked {
+                        let ts = entry.get("unlock_time").and_then(serde_json::Value::as_i64);
+                        raw_unlocks_by_internal.push((ik.clone(), ts));
+                    }
+                }
+            }
+        }
+    }
+
+    let mut percentages: HashMap<String, f64> = HashMap::new();
+    for (ik, pct) in raw_pct_by_internal {
+        if let Some(api_name) = internal_to_api.get(&ik) {
+            percentages.insert(api_name.clone(), pct);
+        }
+    }
+
+    let mut unlocks: Vec<SteamPlayerUnlockItem> = Vec::new();
+    for (ik, ts) in raw_unlocks_by_internal {
+        if let Some(api_name) = internal_to_api.get(&ik) {
+            let unlocked_at = ts
+                .filter(|&t| t > 0)
+                .and_then(|secs| DateTime::from_timestamp(secs, 0))
+                .map(|dt| dt.to_rfc3339());
+            unlocks.push(SteamPlayerUnlockItem {
+                external_key: api_name.clone(),
+                achieved: true,
+                unlocked_at,
+            });
+        }
+    }
+
+    Ok(PublicSteamSsrBundle {
+        schema,
+        percentages,
+        unlocks,
     })
 }
 

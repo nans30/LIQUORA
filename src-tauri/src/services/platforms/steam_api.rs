@@ -158,33 +158,32 @@ pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamG
         }
     }
 
-    // Path 2: Zero-API-Key public Steam Community Library XML fallback
-    let xml_url = format!("https://steamcommunity.com/profiles/{steam_id64}/games/?tab=all&xml=1");
-    let resp =
-        client.get(&xml_url).send().await.map_err(|e| {
-            AppError::Internal(format!("Steam Community library request failed: {e}"))
-        })?;
-
-    if !resp.status().is_success() {
-        return Err(AppError::Internal(format!(
-            "Steam Community returned HTTP {}",
-            resp.status()
-        )));
+    // Path 2: Zero-API-Key fallback — read Steam's local userdata/config/localconfig.vdf
+    // (Valve now gates steamcommunity.com/profiles/.../games/ behind a browser login wall)
+    let local_apps = steam::detect_local_steam_apps_from_userdata();
+    if !local_apps.is_empty() {
+        let mut out = Vec::new();
+        for (appid, mins) in local_apps.into_iter().take(40) {
+            let id_str = appid.to_string();
+            let resolved_name =
+                crate::services::metadata::fetch_metadata_for_provider(db, "steam", &id_str)
+                    .await
+                    .ok()
+                    .and_then(|p| p.title);
+            out.push(OwnedSteamGame {
+                appid,
+                name: resolved_name,
+                playtime_forever: mins,
+            });
+        }
+        if !out.is_empty() {
+            return Ok(out);
+        }
     }
 
-    let xml = resp
-        .text()
-        .await
-        .map_err(|e| AppError::Internal(format!("Failed to read Steam Community XML: {e}")))?;
-
-    let games = parse_steam_public_profile_games_xml(&xml);
-    if games.is_empty() {
-        return Err(AppError::Validation(format!(
-            "Steam account {steam_id64} returned 0 games. Make sure Steam Privacy -> Game Details is set to Public (no API key required), or add a Steam Web API Key in Settings -> Integrations."
-        )));
-    }
-
-    Ok(games)
+    Err(AppError::Validation(format!(
+        "Steam account {steam_id64} detected, but Steam now requires a free Steam Web API Key (steamcommunity.com/dev/apikey) to list all uninstalled cloud games. Paste it in Settings -> Accounts & Platform Integrations."
+    )))
 }
 
 async fn resolve_vanity_to_steam_id64(client: &reqwest::Client, vanity: &str) -> AppResult<String> {
