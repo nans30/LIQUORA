@@ -442,13 +442,21 @@ pub fn attach_unlock_screenshot(
 }
 
 pub fn recompute_profile_xp(conn: &Connection) -> AppResult<(i64, i64)> {
-    let total_xp: i64 = conn.query_row(
+    let trophy_xp: i64 = conn.query_row(
         "SELECT COALESCE(SUM(a.xp_value), 0)
          FROM achievement_unlocks u
          INNER JOIN achievements a ON a.id = u.achievement_id",
         [],
         |row| row.get(0),
     )?;
+    let hunt_xp: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(xp_awarded), 0) FROM ink_hunt_claims",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let total_xp = trophy_xp + hunt_xp;
     let level = compute_level_from_xp(total_xp);
     let now = Utc::now().to_rfc3339();
     conn.execute(
