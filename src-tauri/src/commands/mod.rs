@@ -11,5 +11,6 @@ pub mod profile;
 pub mod scanner;
 pub mod settings;
 pub mod stats;
+pub mod sync;
 pub mod vault;
 pub mod workshop;

@@ -5,6 +5,7 @@ pub mod download_manager;
 pub mod ink_hunt;
 pub mod launcher;
 pub mod metadata;
+pub mod overlay;
 pub mod platforms;
 pub mod playtime_tracker;
 pub mod process_matcher;

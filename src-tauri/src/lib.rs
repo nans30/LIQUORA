@@ -181,6 +181,20 @@ pub fn run() {
             commands::workshop::get_desktop_status,
             commands::workshop::update_discord_presence,
             commands::workshop::hide_window_to_tray,
+            commands::sync::get_cloud_sync_status,
+            commands::sync::save_cloud_sync_config,
+            commands::sync::cloud_sync_sign_in,
+            commands::sync::cloud_sync_sign_up,
+            commands::sync::cloud_sync_sign_out,
+            commands::sync::cloud_sync_push,
+            commands::sync::cloud_sync_pull,
+            commands::sync::export_encrypted_sync_file,
+            commands::sync::import_encrypted_sync_file,
+            commands::sync::cloud_save_upload,
+            commands::sync::cloud_save_list,
+            commands::sync::cloud_save_download,
+            commands::sync::toggle_ink_overlay,
+            commands::sync::get_ink_overlay_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");
@@ -190,11 +204,18 @@ fn setup_system_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Err
     let show_item = MenuItemBuilder::with_id("tray_show", "Show LIQUORA").build(app)?;
     let big_picture_item =
         MenuItemBuilder::with_id("tray_big_picture", "Big Picture Mode").build(app)?;
+    let overlay_item = MenuItemBuilder::with_id("tray_overlay", "Toggle INK Overlay").build(app)?;
     let hide_item = MenuItemBuilder::with_id("tray_hide", "Minimize to Tray").build(app)?;
     let quit_item = MenuItemBuilder::with_id("tray_quit", "Quit LIQUORA").build(app)?;
 
     let menu = MenuBuilder::new(app)
-        .items(&[&show_item, &big_picture_item, &hide_item, &quit_item])
+        .items(&[
+            &show_item,
+            &big_picture_item,
+            &overlay_item,
+            &hide_item,
+            &quit_item,
+        ])
         .build()?;
 
     let mut builder = TrayIconBuilder::with_id("liquora-tray")
@@ -216,6 +237,9 @@ fn setup_system_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Err
                     let _ = w.set_focus();
                 }
                 let _ = app.emit("liquora://toggle-big-picture", true);
+            }
+            "tray_overlay" => {
+                let _ = crate::services::overlay::toggle_overlay(app);
             }
             "tray_hide" => {
                 if let Some(w) = app.get_webview_window("main") {
