@@ -362,6 +362,12 @@ fn split_top_level_pipes(body: &str) -> Vec<&str> {
     out
 }
 
+fn parent_dir_str(path: &str) -> Option<&str> {
+    let trimmed = path.trim_end_matches(['\\', '/']);
+    let idx = trimmed.rfind(['\\', '/'])?;
+    Some(&trimmed[..idx])
+}
+
 fn expand_pcgw_tokens(raw: &str, env: &EnvPathMap) -> Option<String> {
     let mut out = raw.replace("{{P|", "{{p|");
     if let Some(ref appdata) = env.appdata {
@@ -369,25 +375,23 @@ fn expand_pcgw_tokens(raw: &str, env: &EnvPathMap) -> Option<String> {
     }
     if let Some(ref local) = env.localappdata {
         out = out.replace("{{p|localappdata}}", local);
-        if let Some(ll) = Path::new(local).parent().map(|p| p.join("LocalLow")) {
-            out = out.replace(
-                "{{p|userprofile}}\\AppData\\LocalLow",
-                &ll.to_string_lossy(),
-            );
+        if let Some(parent) = parent_dir_str(local) {
+            let ll = format!("{parent}\\LocalLow");
+            out = out.replace("{{p|userprofile}}\\AppData\\LocalLow", &ll);
         }
     }
     if let Some(ref up) = env.userprofile {
         out = out.replace("{{p|userprofile}}", up);
         out = out.replace(
             "{{p|savedgames}}",
-            &Path::new(up).join("Saved Games").to_string_lossy(),
+            &format!("{}\\Saved Games", up.trim_end_matches(['\\', '/'])),
         );
     }
     if let Some(ref docs) = env.documents {
         out = out.replace("{{p|mydocuments}}", docs);
         out = out.replace(
             "{{p|mygames}}",
-            &Path::new(docs).join("My Games").to_string_lossy(),
+            &format!("{}\\My Games", docs.trim_end_matches(['\\', '/'])),
         );
     }
     if let Some(ref install) = env.install_dir {

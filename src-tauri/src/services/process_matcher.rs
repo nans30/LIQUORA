@@ -1,5 +1,3 @@
-use std::path::Path;
-
 const EXCLUDED_LAUNCHER_BINARIES: &[&str] = &[
     "steam.exe",
     "steam",
@@ -109,8 +107,8 @@ pub fn match_running_processes(
         let target_exe_name = target
             .executable_path
             .as_deref()
-            .and_then(|p| Path::new(p).file_name())
-            .and_then(|n| n.to_str())
+            .and_then(|p| p.rsplit(['\\', '/']).next())
+            .filter(|n| !n.trim().is_empty())
             .map(|n| n.to_lowercase());
         let target_dir_norm = target
             .install_dir
