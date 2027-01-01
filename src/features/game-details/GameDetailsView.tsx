@@ -36,15 +36,22 @@ import {
 } from "@/lib/ipc";
 import { useToastStore } from "@/stores/toastStore";
 import type {
+  AchievementRecord,
   CollectionSummary,
+  CreateLocalAchievementInput,
   EmulatorProfile,
+  GameAchievementSummary,
   GameDetail,
+  LocalPluginScanReport,
   PlaySessionRecord,
   RequirementSpec,
+  SteamAchievementSyncReport,
+  UpdateAchievementProgressInput,
   UpdateGameInput,
   UpsertMediaInput,
 } from "@/types/ipc";
 import { EditGameModal } from "./EditGameModal";
+import { GameAchievementsPanel } from "./GameAchievementsPanel";
 
 interface GameDetailsViewProps {
   dict: Dictionary;
@@ -52,6 +59,9 @@ interface GameDetailsViewProps {
   collections: CollectionSummary[];
   emulatorProfiles: EmulatorProfile[];
   sessions?: PlaySessionRecord[];
+  achievements?: AchievementRecord[];
+  achievementSummary?: GameAchievementSummary | null;
+  achievementsLoading?: boolean;
   loading: boolean;
   error: string | null;
   onBack: () => void;
@@ -67,6 +77,17 @@ interface GameDetailsViewProps {
   onOpenCollections: () => void;
   onOpenManualMatch?: (game: GameDetail) => void;
   onQueueMetadata?: (game: GameDetail) => void;
+  onSyncSteamAchievements?: (
+    gameId: string,
+    forceRefresh?: boolean,
+  ) => Promise<SteamAchievementSyncReport>;
+  onScanLocalAchievements?: (gameId: string) => Promise<LocalPluginScanReport>;
+  onCreateLocalAchievement?: (input: CreateLocalAchievementInput) => Promise<AchievementRecord>;
+  onUpdateAchievementProgress?: (
+    input: UpdateAchievementProgressInput,
+  ) => Promise<AchievementRecord>;
+  onDeleteLocalAchievement?: (achievementId: string, gameId: string) => Promise<void>;
+  onToggleAchievementShowcase?: (achievementId: string, gameId: string) => Promise<boolean>;
   onRetry: () => void;
 }
 
@@ -76,6 +97,9 @@ export function GameDetailsView({
   collections,
   emulatorProfiles,
   sessions = [],
+  achievements = [],
+  achievementSummary = null,
+  achievementsLoading = false,
   loading,
   error,
   onBack,
@@ -91,6 +115,12 @@ export function GameDetailsView({
   onOpenCollections,
   onOpenManualMatch,
   onQueueMetadata,
+  onSyncSteamAchievements,
+  onScanLocalAchievements,
+  onCreateLocalAchievement,
+  onUpdateAchievementProgress,
+  onDeleteLocalAchievement,
+  onToggleAchievementShowcase,
   onRetry,
 }: GameDetailsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
@@ -527,6 +557,26 @@ export function GameDetailsView({
               <p className="text-xs text-[#92929D]">{dict.details.noRequirements}</p>
             )}
           </Surface>
+
+          {onSyncSteamAchievements &&
+          onScanLocalAchievements &&
+          onCreateLocalAchievement &&
+          onUpdateAchievementProgress &&
+          onDeleteLocalAchievement &&
+          onToggleAchievementShowcase ? (
+            <GameAchievementsPanel
+              game={game}
+              achievements={achievements}
+              summary={achievementSummary}
+              loading={achievementsLoading}
+              onSyncSteam={onSyncSteamAchievements}
+              onScanLocalPlugins={onScanLocalAchievements}
+              onCreateLocal={onCreateLocalAchievement}
+              onUpdateProgress={onUpdateAchievementProgress}
+              onDeleteLocal={onDeleteLocalAchievement}
+              onToggleShowcase={onToggleAchievementShowcase}
+            />
+          ) : null}
         </div>
 
         <div className="xl:col-span-5 space-y-5">
