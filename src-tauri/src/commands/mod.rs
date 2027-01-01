@@ -1,3 +1,4 @@
+pub mod achievements;
 pub mod bootstrap;
 pub mod collections;
 pub mod emulators;

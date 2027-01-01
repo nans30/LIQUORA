@@ -125,6 +125,23 @@ pub fn run() {
             commands::metadata::cancel_download_job,
             commands::metadata::retry_download_job,
             commands::metadata::clear_download_history,
+            commands::achievements::get_achievement_overview,
+            commands::achievements::list_achievements,
+            commands::achievements::get_game_achievement_summary,
+            commands::achievements::create_local_achievement,
+            commands::achievements::update_achievement_progress,
+            commands::achievements::delete_local_achievement,
+            commands::achievements::toggle_achievement_showcase,
+            commands::achievements::sync_steam_achievements,
+            commands::achievements::list_local_achievement_plugins,
+            commands::achievements::install_local_achievement_plugin,
+            commands::achievements::toggle_local_achievement_plugin,
+            commands::achievements::delete_local_achievement_plugin,
+            commands::achievements::scan_local_achievements,
+            commands::achievements::export_achievements_json,
+            commands::achievements::export_achievements_to_file,
+            commands::achievements::import_achievements_json,
+            commands::achievements::import_achievements_from_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");

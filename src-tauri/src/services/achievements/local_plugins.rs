@@ -28,7 +28,10 @@ pub fn plugins_dir_from_data_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("plugins").join("achievements")
 }
 
-pub fn list_local_plugins(conn: &Connection, plugins_dir: &Path) -> AppResult<Vec<LocalPluginInfo>> {
+pub fn list_local_plugins(
+    conn: &Connection,
+    plugins_dir: &Path,
+) -> AppResult<Vec<LocalPluginInfo>> {
     fs::create_dir_all(plugins_dir)?;
     let mut enabled_map = load_plugin_enabled_map(conn)?;
     let mut items = Vec::new();
@@ -53,7 +56,7 @@ pub fn list_local_plugins(conn: &Connection, plugins_dir: &Path) -> AppResult<Ve
         items.push(manifest_to_info(&manifest, &path, enabled));
     }
 
-    items.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    items.sort_by_key(|a| a.name.to_lowercase());
     Ok(items)
 }
 
@@ -255,7 +258,9 @@ where
 
 fn validate_manifest(m: &LocalPluginManifest) -> AppResult<()> {
     if m.id.trim().is_empty() {
-        return Err(AppError::Validation("plugin id cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "plugin id cannot be empty".to_string(),
+        ));
     }
     if m.name.trim().is_empty() {
         return Err(AppError::Validation(
@@ -483,10 +488,7 @@ fn evaluate_rule(
             if needle.is_empty() {
                 return (false, 0);
             }
-            let count = text
-                .to_lowercase()
-                .matches(&needle.to_lowercase())
-                .count() as i64;
+            let count = text.to_lowercase().matches(&needle.to_lowercase()).count() as i64;
             let needed = rule
                 .min_number
                 .map(|n| n.ceil() as i64)
@@ -613,11 +615,7 @@ mod tests {
             r#"{"stats": {"bossesDefeated": 1, "coins": 45}, "flags": {"tutorialDone": true}}"#,
         )
         .expect("write save.json");
-        fs::write(
-            save_dir.join("progress.ini"),
-            "[Trophies]\nFIRST_WIN=1\n",
-        )
-        .expect("write ini");
+        fs::write(save_dir.join("progress.ini"), "[Trophies]\nFIRST_WIN=1\n").expect("write ini");
 
         let db = Database::open_in_memory().expect("db");
         let game = db
@@ -629,7 +627,10 @@ mod tests {
                         platform: "local".to_string(),
                         platform_app_id: None,
                         executable_path: Some(
-                            tmp.path().join("indie_dungeon.exe").to_string_lossy().to_string(),
+                            tmp.path()
+                                .join("indie_dungeon.exe")
+                                .to_string_lossy()
+                                .to_string(),
                         ),
                         install_dir: Some(tmp.path().to_string_lossy().to_string()),
                         launch_args: None,
@@ -684,7 +685,9 @@ mod tests {
         assert_eq!(info.rules_count, 2);
 
         let report1 = db
-            .with_conn(|conn| evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None))
+            .with_conn(|conn| {
+                evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None)
+            })
             .expect("eval 1");
         assert_eq!(report1.plugins_evaluated, 1);
         assert_eq!(report1.newly_unlocked, 1);
@@ -712,7 +715,9 @@ mod tests {
 
         // Re-running with same save yields zero duplicate unlocks
         let report2 = db
-            .with_conn(|conn| evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None))
+            .with_conn(|conn| {
+                evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None)
+            })
             .expect("eval 2");
         assert_eq!(report2.newly_unlocked, 0);
 
@@ -723,7 +728,9 @@ mod tests {
         )
         .expect("update save.json");
         let report3 = db
-            .with_conn(|conn| evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None))
+            .with_conn(|conn| {
+                evaluate_local_plugins(conn, &plugins_dir, Some(&game.id), |_, _| None)
+            })
             .expect("eval 3");
         assert_eq!(report3.newly_unlocked, 1);
         assert_eq!(report3.inko_awarded, 1);
