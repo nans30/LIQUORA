@@ -1,12 +1,19 @@
-use std::fs::{self, OpenOptions};
+use std::fs;
+#[cfg(target_os = "windows")]
+use std::fs::OpenOptions;
+#[cfg(target_os = "windows")]
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+#[cfg(target_os = "windows")]
 use serde_json::json;
+#[cfg(target_os = "windows")]
 use tracing::{debug, info};
 
-use crate::error::{AppError, AppResult};
+#[cfg(target_os = "windows")]
+use crate::error::AppError;
+use crate::error::AppResult;
 
 const DEFAULT_DISCORD_APP_ID: &str = "1324501928374650912";
 const PORTABLE_FLAG_NAME: &str = "portable.flag";
@@ -234,6 +241,7 @@ fn send_discord_ipc_presence(client_id: &str, game_title: Option<&str>, state_te
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn encodes_discord_ipc_binary_frame_with_little_endian_header() {

@@ -323,17 +323,22 @@ pub fn parse_microsoft_game_config(
 }
 
 fn find_xbox_games_roots() -> Vec<PathBuf> {
-    let mut roots = Vec::new();
     #[cfg(target_os = "windows")]
     {
+        let mut roots = Vec::new();
         for drive in b'C'..=b'Z' {
             let candidate = PathBuf::from(format!("{}:\\XboxGames", drive as char));
             if candidate.is_dir() {
                 roots.push(candidate);
             }
         }
+        roots
     }
-    roots
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        Vec::new()
+    }
 }
 
 fn extract_xml_attr(xml: &str, tag: &str, attr: &str) -> Option<String> {
