@@ -82,6 +82,20 @@ impl AppState {
             );
         }
 
+        // Fast local backfill of Steam multi-account ownership on boot (<5ms, 100% offline)
+        let steam_owners = crate::services::platforms::steam::build_steam_app_account_owners();
+        if !steam_owners.is_empty() {
+            let _ = db.with_conn(|conn| {
+                for (app_id, (_, owner_label)) in &steam_owners {
+                    let _ = conn.execute(
+                        "UPDATE games SET account_owner = ?1 WHERE platform = 'steam' AND platform_app_id = ?2 AND (account_owner IS NULL OR account_owner = '')",
+                        rusqlite::params![owner_label, app_id],
+                    );
+                }
+                Ok(())
+            });
+        }
+
         let startup_ms = started_at.elapsed().as_millis() as u64;
 
         Ok(Self {

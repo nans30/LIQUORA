@@ -375,21 +375,6 @@ export function LibraryView({
           </div>
 
           <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
-            <button
-              type="button"
-              aria-pressed={facetRailOpen}
-              onClick={() => setFacetRailOpen((v) => !v)}
-              className={`h-8 px-2.5 rounded-[4px] font-mono text-[11px] uppercase tracking-wider transition-colors ${
-                facetRailOpen
-                  ? "bg-[#1A1A20] text-[#00E5FF]"
-                  : "text-[#92929D] hover:text-[#F5F5F5]"
-              }`}
-            >
-              Filters
-            </button>
-          </div>
-
-          <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
             <FilterTab
               active={!query.favoritesOnly && !query.hiddenOnly}
               label={dict.library.allGames}
@@ -466,6 +451,22 @@ export function LibraryView({
               </option>
             ))}
           </select>
+
+          {accountCounts.size > 0 ? (
+            <select
+              aria-label="Filter by account"
+              value={selectedAccount}
+              onChange={(e) => setSelectedAccount(e.target.value)}
+              className="h-8 px-2.5 rounded-[5px] bg-[#0A0A0C] border border-[#00E5FF]/35 text-xs text-[#00E5FF]"
+            >
+              <option value="all">All Accounts ({accountCounts.size})</option>
+              {Array.from(accountCounts.entries()).map(([acc, count]) => (
+                <option key={acc} value={acc}>
+                  {acc} ({count})
+                </option>
+              ))}
+            </select>
+          ) : null}
 
           <select
             aria-label="Filter by genre"
@@ -576,6 +577,47 @@ export function LibraryView({
               </select>
             </div>
 
+            {accountCounts.size > 0 ? (
+              <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-[#00E5FF]">
+                    Accounts
+                  </p>
+                  {selectedAccount !== "all" ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAccount("all")}
+                      className="font-mono text-[10px] text-[#00E5FF] hover:underline"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+                <div className="space-y-1">
+                  {Array.from(accountCounts.entries()).map(([acc, count]) => {
+                    const active = selectedAccount === acc;
+                    return (
+                      <button
+                        key={acc}
+                        type="button"
+                        onClick={() => setSelectedAccount(active ? "all" : acc)}
+                        className={`w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded-[4px] text-xs transition-colors ${
+                          active
+                            ? "text-[#00E5FF] bg-white/[0.05] font-semibold"
+                            : "text-[#D4D4DC] hover:text-[#F5F5F5] hover:bg-white/[0.03]"
+                        }`}
+                      >
+                        <span className="truncate">{acc}</span>
+                        <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div className="space-y-2 pt-3 border-t border-white/[0.08]">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
@@ -673,47 +715,6 @@ export function LibraryView({
                 })}
               </div>
             </div>
-
-            {accountCounts.size > 0 ? (
-              <div className="space-y-2 pt-3 border-t border-white/[0.08]">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
-                    Accounts
-                  </p>
-                  {selectedAccount !== "all" ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAccount("all")}
-                      className="font-mono text-[10px] text-[#00E5FF] hover:underline"
-                    >
-                      Clear
-                    </button>
-                  ) : null}
-                </div>
-                <div className="space-y-1">
-                  {Array.from(accountCounts.entries()).map(([acc, count]) => {
-                    const active = selectedAccount === acc;
-                    return (
-                      <button
-                        key={acc}
-                        type="button"
-                        onClick={() => setSelectedAccount(active ? "all" : acc)}
-                        className={`w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded-[4px] text-xs transition-colors ${
-                          active
-                            ? "text-[#00E5FF] bg-white/[0.05] font-semibold"
-                            : "text-[#D4D4DC] hover:text-[#F5F5F5] hover:bg-white/[0.03]"
-                        }`}
-                      >
-                        <span className="truncate">{acc}</span>
-                        <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
           </aside>
         ) : null}
 
