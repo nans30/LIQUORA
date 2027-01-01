@@ -142,6 +142,9 @@ pub fn run() {
             commands::achievements::export_achievements_to_file,
             commands::achievements::import_achievements_json,
             commands::achievements::import_achievements_from_file,
+            commands::stats::get_gaming_statistics_overview,
+            commands::stats::get_annual_rewind,
+            commands::stats::get_passport_overview,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");

@@ -18,7 +18,10 @@ use crate::models::stats::{
 };
 use crate::services::achievements::rarity::INKO_PERFECT_EXTERNAL_KEY;
 
-pub fn get_annual_rewind(conn: &Connection, year_opt: Option<i32>) -> AppResult<AnnualRewindReport> {
+pub fn get_annual_rewind(
+    conn: &Connection,
+    year_opt: Option<i32>,
+) -> AppResult<AnnualRewindReport> {
     let today = Utc::now().date_naive();
     let available_years = collect_available_years(conn, today.year())?;
     let year = year_opt.unwrap_or_else(|| {

@@ -359,22 +359,18 @@ pub fn build_monthly_gaming_report(
     };
     let prev_month_key = format!("{prev_year:04}-{prev_month:02}");
 
-    let (playtime_seconds, sessions_count, unique_games_played, active_days): (
-        i64,
-        i64,
-        i64,
-        i64,
-    ) = conn.query_row(
-        "SELECT
+    let (playtime_seconds, sessions_count, unique_games_played, active_days): (i64, i64, i64, i64) =
+        conn.query_row(
+            "SELECT
             COALESCE(SUM(duration_seconds), 0),
             COUNT(*),
             COUNT(DISTINCT game_id),
             COUNT(DISTINCT substr(started_at, 1, 10))
          FROM play_sessions
          WHERE substr(started_at, 1, 7) = ?1 AND duration_seconds > 0",
-        params![month_key],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-    )?;
+            params![month_key],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )?;
 
     let previous_month_seconds: i64 = conn.query_row(
         "SELECT COALESCE(SUM(duration_seconds), 0)
