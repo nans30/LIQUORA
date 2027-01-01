@@ -1,7 +1,8 @@
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::db::queries::games;
 use crate::error::{AppError, AppResult};
@@ -9,6 +10,7 @@ use crate::models::game::{
     GameCardItem, GameDetail, GameMediaItem, LaunchResult, LibraryFilterOptions, LibraryQueryInput,
     NewGameInput, UpdateGameInput, UpsertMediaInput,
 };
+use crate::services::achievements::steam;
 use crate::services::launcher;
 use crate::state::AppState;
 
@@ -32,13 +34,32 @@ pub fn get_game_detail(state: State<'_, AppState>, id: String) -> AppResult<Game
 }
 
 #[tauri::command]
-pub fn create_game(state: State<'_, AppState>, input: NewGameInput) -> AppResult<GameDetail> {
+pub fn create_game(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+    input: NewGameInput,
+) -> AppResult<GameDetail> {
     let record = state
         .db
         .with_conn(|conn| games::insert_game(conn, &input))?;
-    state
+    let detail = state
         .db
-        .with_conn(|conn| games::get_game_detail(conn, &record.id))
+        .with_conn(|conn| games::get_game_detail(conn, &record.id))?;
+
+    if matches!(detail.platform.as_str(), "local" | "non_steam") {
+        let db = Arc::clone(&state.db);
+        let gid = detail.id.clone();
+        tauri::async_runtime::spawn(async move {
+            if steam::sync_steam_game_achievements(&db, &gid, false)
+                .await
+                .is_ok()
+            {
+                let _ = app_handle.emit("liquora://downloads-updated", true);
+            }
+        });
+    }
+
+    Ok(detail)
 }
 
 #[tauri::command]

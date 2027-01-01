@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 
@@ -13,6 +13,8 @@ use crate::db::queries::downloads::{get_cached_payload, put_cached_payload};
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::models::achievement::{AchievementUnlockedEvent, SteamAchievementSyncReport};
+use crate::services::metadata::steam_store;
+use crate::services::scanner::clean_title_from_name;
 
 const KEY_STEAM_ID: &str = "integration.steamId";
 const KEY_STEAM_API_KEY: &str = "integration.steamApiKey";
@@ -175,38 +177,105 @@ pub async fn sync_steam_game_achievements(
     game_id: &str,
     force_refresh: bool,
 ) -> AppResult<SteamAchievementSyncReport> {
-    let (app_id, steam_id, api_key) = db.with_conn(|conn| {
-        let app_id: Option<String> = conn
-            .query_row(
-                "SELECT platform_app_id FROM games WHERE id = ?1",
-                params![game_id],
-                |row| row.get(0),
-            )
-            .map_err(|_| AppError::NotFound(format!("game '{game_id}' not found")))?;
+    let (title, platform, raw_app_id, install_dir, exe_path, steam_id, api_key) =
+        db.with_conn(|conn| {
+            let row: (String, String, Option<String>, Option<String>, Option<String>) = conn
+                .query_row(
+                    "SELECT title, platform, platform_app_id, install_dir, executable_path FROM games WHERE id = ?1",
+                    params![game_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                )
+                .map_err(|_| AppError::NotFound(format!("game '{game_id}' not found")))?;
 
-        let sid = read_setting_string(conn, KEY_STEAM_ID)?.unwrap_or_default();
-        let key = read_setting_string(conn, KEY_STEAM_API_KEY)?
-            .or_else(|| {
-                std::env::var("STEAM_WEB_API_KEY")
-                    .ok()
-                    .filter(|s| !s.trim().is_empty())
-            })
-            .unwrap_or_default();
-        Ok((app_id.unwrap_or_default(), sid, key))
-    })?;
-
-    let app_id = app_id.trim();
-    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
-        return Err(AppError::Validation(
-            "This game needs a numeric Steam AppID before syncing Steam achievements.".to_string(),
-        ));
-    }
+            let sid = read_setting_string(conn, KEY_STEAM_ID)?.unwrap_or_default();
+            let key = read_setting_string(conn, KEY_STEAM_API_KEY)?
+                .or_else(|| {
+                    std::env::var("STEAM_WEB_API_KEY")
+                        .ok()
+                        .filter(|s| !s.trim().is_empty())
+                })
+                .unwrap_or_default();
+            Ok((
+                row.0,
+                row.1,
+                row.2.unwrap_or_default(),
+                row.3,
+                row.4,
+                sid,
+                key,
+            ))
+        })?;
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
-        .user_agent("LIQUORA-Desktop/0.1")
+        .user_agent("LIQUORA-Desktop/1.0")
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client init failed: {e}")))?;
+
+    let is_official_steam_game = platform == "steam";
+    let mut app_id = raw_app_id.trim().to_string();
+
+    // Auto-identify real game name & Steam AppID for local / non-Steam games
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        let mut search_terms = Vec::new();
+        let cleaned_title = clean_title_from_name(&title);
+        if !cleaned_title.is_empty() {
+            search_terms.push(cleaned_title);
+        }
+        if let Some(ref dir) = install_dir {
+            if let Some(folder) = dir.trim_end_matches(['\\', '/']).rsplit(['\\', '/']).next() {
+                let cleaned_folder = clean_title_from_name(folder);
+                if !cleaned_folder.is_empty() && !search_terms.contains(&cleaned_folder) {
+                    search_terms.push(cleaned_folder);
+                }
+            }
+        }
+        if let Some(ref exe) = exe_path {
+            if let Some(file) = exe.rsplit(['\\', '/']).next() {
+                let stem = file.rsplit_once('.').map(|(s, _)| s).unwrap_or(file);
+                let cleaned_exe = clean_title_from_name(stem);
+                if !cleaned_exe.is_empty() && !search_terms.contains(&cleaned_exe) {
+                    search_terms.push(cleaned_exe);
+                }
+            }
+        }
+
+        let mut matched: Option<(String, String)> = None;
+        for term in search_terms {
+            if let Ok(candidates) = steam_store::search_steam_store(&client, &term).await {
+                if let Some(best) = candidates.into_iter().find(|c| {
+                    !c.external_id.is_empty() && c.external_id.chars().all(|ch| ch.is_ascii_digit())
+                }) {
+                    matched = Some((best.external_id, best.title));
+                    break;
+                }
+            }
+        }
+
+        let Some((found_id, found_title)) = matched else {
+            return Err(AppError::Validation(format!(
+                "Could not auto-identify '{title}' on Steam Store. Use Match Metadata to link a Steam AppID manually."
+            )));
+        };
+
+        app_id = found_id.clone();
+        let now = Utc::now().to_rfc3339();
+        let _ = db.with_conn(|conn| {
+            // Update platform_app_id and official game title while keeping platform honest (e.g. 'local')
+            conn.execute(
+                "UPDATE games SET platform_app_id = ?1, title = ?2, sort_title = ?3, updated_at = ?4 WHERE id = ?5",
+                params![found_id, found_title, found_title.to_lowercase(), now, game_id],
+            )?;
+            Ok(())
+        });
+    }
+
+    let app_id = app_id.as_str();
+    let achievement_source = if is_official_steam_game {
+        "official_steam"
+    } else {
+        "local_plugin"
+    };
 
     let mut used_cache = false;
 
@@ -297,8 +366,8 @@ pub async fn sync_steam_game_achievements(
         ));
     };
 
-    // 3. Official read-only player achievements (only when both SteamID64 + API key are set)
-    let player_unlocks = if !steam_id.is_empty() && !api_key.is_empty() {
+    // 3. Official read-only player achievements (strictly for official Steam games only)
+    let player_unlocks = if is_official_steam_game && !steam_id.is_empty() && !api_key.is_empty() {
         let resp = client
             .get("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/")
             .query(&[
@@ -322,9 +391,10 @@ pub async fn sync_steam_game_achievements(
     };
 
     db.with_conn(|conn| {
-        apply_steam_sync_payload(
+        apply_steam_sync_payload_with_source(
             conn,
             game_id,
+            achievement_source,
             &schema_items,
             &percentages,
             &player_unlocks,
@@ -336,6 +406,26 @@ pub async fn sync_steam_game_achievements(
 pub fn apply_steam_sync_payload(
     conn: &Connection,
     game_id: &str,
+    schema_items: &[SteamSchemaItem],
+    percentages: &HashMap<String, f64>,
+    player_unlocks: &[SteamPlayerUnlockItem],
+    used_cache: bool,
+) -> AppResult<SteamAchievementSyncReport> {
+    apply_steam_sync_payload_with_source(
+        conn,
+        game_id,
+        "official_steam",
+        schema_items,
+        percentages,
+        player_unlocks,
+        used_cache,
+    )
+}
+
+pub fn apply_steam_sync_payload_with_source(
+    conn: &Connection,
+    game_id: &str,
+    source: &str,
     schema_items: &[SteamSchemaItem],
     percentages: &HashMap<String, f64>,
     player_unlocks: &[SteamPlayerUnlockItem],
@@ -354,7 +444,7 @@ pub fn apply_steam_sync_payload(
             &UpsertAchievementDef {
                 game_id: game_id.to_string(),
                 external_key: item.external_key.clone(),
-                source: "official_steam".to_string(),
+                source: source.to_string(),
                 name: item.display_name.clone(),
                 description: item.description.clone(),
                 icon_unlocked_path: item.icon_unlocked.clone(),
@@ -367,10 +457,10 @@ pub fn apply_steam_sync_payload(
         id_by_key.insert(item.external_key.clone(), id);
     }
 
-    // Also update percentages for any existing official_steam achievements if schema was empty
+    // Also update percentages for any existing achievements if schema was empty
     if schema_items.is_empty() {
         for (key, &pct) in percentages {
-            if update_global_percent(conn, game_id, "official_steam", key, pct)? {
+            if update_global_percent(conn, game_id, source, key, pct)? {
                 percentages_updated += 1;
             }
         }

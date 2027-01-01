@@ -165,17 +165,15 @@ export function GameAchievementsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {hasNumericSteamId ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={syncingSteam}
-              leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
-              onClick={() => void handleSyncSteam()}
-            >
-              Sync Steam
-            </Button>
-          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={syncingSteam}
+            leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
+            onClick={() => void handleSyncSteam()}
+          >
+            {hasNumericSteamId ? "Sync Steam" : "Auto-Identify & Fetch Steam Trophies"}
+          </Button>
           <Button
             size="sm"
             variant="secondary"

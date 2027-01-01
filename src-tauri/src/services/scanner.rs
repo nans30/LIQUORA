@@ -88,20 +88,60 @@ pub fn is_candidate_executable(path: &Path) -> bool {
         .any(|kw| stem_lower.contains(kw))
 }
 
-pub fn clean_title_from_name(raw: &str) -> String {
-    let cleaned = raw
-        .replace(['_', '.'], " ")
-        .replace("Win64-Shipping", "")
-        .replace("Win32-Shipping", "")
-        .replace("win64", "")
-        .replace("x64", "")
-        .replace("x86", "");
+const NOISE_TITLE_TOKENS: &[&str] = &[
+    "repack", "fitgirl", "dodi", "codex", "rune", "skidrow", "plaza", "elamigos", "gog",
+    "portable", "win64", "win32", "x64", "x86", "shipping", "build", "crack", "setup",
+];
 
-    cleaned
-        .split_whitespace()
-        .filter(|tok| !tok.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
+pub fn clean_title_from_name(raw: &str) -> String {
+    // Strip bracketed [...] and parenthesized (...) release tags
+    let mut stripped = String::with_capacity(raw.len());
+    let mut depth_sq = 0usize;
+    let mut depth_pa = 0usize;
+    for ch in raw.chars() {
+        match ch {
+            '[' => depth_sq += 1,
+            ']' => depth_sq = depth_sq.saturating_sub(1),
+            '(' => depth_pa += 1,
+            ')' => depth_pa = depth_pa.saturating_sub(1),
+            _ if depth_sq == 0 && depth_pa == 0 => stripped.push(ch),
+            _ => {}
+        }
+    }
+
+    // Split CamelCase boundaries (e.g. "HollowKnight" -> "Hollow Knight")
+    let mut decameled = String::with_capacity(stripped.len() + 8);
+    let chars: Vec<char> = stripped.chars().collect();
+    for i in 0..chars.len() {
+        let c = chars[i];
+        if i > 0 && c.is_uppercase() && chars[i - 1].is_lowercase() {
+            decameled.push(' ');
+        }
+        decameled.push(c);
+    }
+
+    let normalized = decameled
+        .replace(['_', '.', '-'], " ")
+        .replace("Win64 Shipping", "")
+        .replace("Win32 Shipping", "");
+
+    let mut tokens = Vec::new();
+    for tok in normalized.split_whitespace() {
+        let lower = tok.to_lowercase();
+        if NOISE_TITLE_TOKENS.contains(&lower.as_str()) {
+            break;
+        }
+        // Stop at version tokens like "v1", "v10", "v2024"
+        if lower.starts_with('v')
+            && lower.len() >= 2
+            && lower[1..].chars().all(|c| c.is_ascii_digit())
+        {
+            break;
+        }
+        tokens.push(tok);
+    }
+
+    tokens.join(" ")
 }
 
 pub fn calculate_dir_size_bytes(root: &Path) -> i64 {
@@ -490,6 +530,22 @@ mod tests {
     use super::*;
     use crate::db::Database;
     use tempfile::tempdir;
+
+    #[test]
+    fn cleans_local_folder_and_exe_names_into_real_game_titles() {
+        assert_eq!(
+            clean_title_from_name("Hollow.Knight.v1.5.78.FitGirl.Repack"),
+            "Hollow Knight"
+        );
+        assert_eq!(
+            clean_title_from_name("HollowKnight_Win64-Shipping"),
+            "Hollow Knight"
+        );
+        assert_eq!(
+            clean_title_from_name("Cyberpunk_2077_[GOG]_(v2.1)_x64"),
+            "Cyberpunk 2077"
+        );
+    }
 
     #[test]
     fn scanner_filters_junk_exes_ranks_main_binary_and_detects_duplicates() {

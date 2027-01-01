@@ -1,6 +1,7 @@
 use std::path::Path;
+use std::sync::Arc;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::db::queries::scan_dirs;
 use crate::error::AppResult;
@@ -8,8 +9,34 @@ use crate::models::scanner::{
     AddScanDirectoryInput, DetectedGameCandidate, ImportCandidateInput, ImportSummary,
     ScanDirectory, VerificationReport,
 };
+use crate::services::achievements::steam;
 use crate::services::{scanner, verifier};
 use crate::state::AppState;
+
+fn spawn_auto_identify_trophies(
+    app: AppHandle,
+    state: &State<'_, AppState>,
+    game_ids: Vec<String>,
+) {
+    if game_ids.is_empty() {
+        return;
+    }
+    let db = Arc::clone(&state.db);
+    tauri::async_runtime::spawn(async move {
+        let mut any_updated = false;
+        for gid in game_ids {
+            if steam::sync_steam_game_achievements(&db, &gid, false)
+                .await
+                .is_ok()
+            {
+                any_updated = true;
+            }
+        }
+        if any_updated {
+            let _ = app.emit("liquora://downloads-updated", true);
+        }
+    });
+}
 
 fn refresh_watcher(app_handle: &AppHandle, state: &State<'_, AppState>) {
     if let Ok(dirs) = state.db.with_conn(scan_dirs::list_scan_directories) {
@@ -104,24 +131,30 @@ pub fn scan_all_directories(state: State<'_, AppState>) -> AppResult<Vec<Detecte
 
 #[tauri::command]
 pub fn import_detected_games(
+    app_handle: AppHandle,
     state: State<'_, AppState>,
     items: Vec<ImportCandidateInput>,
 ) -> AppResult<ImportSummary> {
-    state
+    let summary = state
         .db
-        .with_conn(|conn| scanner::import_candidates(conn, &items))
+        .with_conn(|conn| scanner::import_candidates(conn, &items))?;
+    spawn_auto_identify_trophies(app_handle, &state, summary.imported_game_ids.clone());
+    Ok(summary)
 }
 
 #[tauri::command]
 pub fn import_executable_paths(
+    app_handle: AppHandle,
     state: State<'_, AppState>,
     paths: Vec<String>,
     platform: Option<String>,
 ) -> AppResult<ImportSummary> {
     let plat = platform.unwrap_or_else(|| "local".to_string());
-    state
+    let summary = state
         .db
-        .with_conn(|conn| scanner::import_executable_paths(conn, &paths, &plat))
+        .with_conn(|conn| scanner::import_executable_paths(conn, &paths, &plat))?;
+    spawn_auto_identify_trophies(app_handle, &state, summary.imported_game_ids.clone());
+    Ok(summary)
 }
 
 #[tauri::command]
