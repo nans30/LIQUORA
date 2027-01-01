@@ -78,7 +78,7 @@ export function GameAchievementsPanel({
       const rep = await onSyncSteam(game.id, false);
       pushToast({
         kind: "success",
-        title: `Synced ${rep.schemaCount} Steam achievement(s)`,
+        title: `Synced ${rep.schemaCount} Steam trophy(s) + game artwork & info`,
         description: `${rep.percentagesUpdated} rarity rates updated, ${rep.newlyUnlocked} new unlock(s).`,
       });
     } catch (err) {

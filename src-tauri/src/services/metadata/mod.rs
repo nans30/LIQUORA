@@ -192,13 +192,11 @@ pub async fn auto_fetch_and_apply_metadata(
 ) -> AppResult<GameDetail> {
     let detail = db.with_conn(|conn| games::get_game_detail(conn, game_id))?;
 
-    // 1. Direct Steam AppID match when game is from Steam
+    // 1. Direct Steam AppID match when game has a numeric Steam AppID (Steam or auto-identified local)
     let mut resolved: Option<GameMetadataPayload> = None;
-    if detail.platform == "steam" {
-        if let Some(ref app_id) = detail.platform_app_id {
-            if app_id.chars().all(|c| c.is_ascii_digit()) {
-                resolved = fetch_metadata_for_provider(db, "steam", app_id).await.ok();
-            }
+    if let Some(ref app_id) = detail.platform_app_id {
+        if !app_id.is_empty() && app_id.chars().all(|c| c.is_ascii_digit()) {
+            resolved = fetch_metadata_for_provider(db, "steam", app_id).await.ok();
         }
     }
 

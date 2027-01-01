@@ -48,9 +48,10 @@ pub fn create_game(
 
     if matches!(detail.platform.as_str(), "local" | "non_steam") {
         let db = Arc::clone(&state.db);
+        let cache_dir = state.paths.cache_dir.clone();
         let gid = detail.id.clone();
         tauri::async_runtime::spawn(async move {
-            if steam::sync_steam_game_achievements(&db, &gid, false)
+            if steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
                 .await
                 .is_ok()
             {

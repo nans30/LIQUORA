@@ -139,10 +139,15 @@ pub async fn sync_steam_achievements(
     game_id: String,
     force_refresh: Option<bool>,
 ) -> AppResult<SteamAchievementSyncReport> {
-    let report =
-        steam::sync_steam_game_achievements(&state.db, &game_id, force_refresh.unwrap_or(false))
-            .await?;
+    let report = steam::sync_steam_game_achievements(
+        &state.db,
+        Some(&state.paths.cache_dir),
+        &game_id,
+        force_refresh.unwrap_or(false),
+    )
+    .await?;
     emit_unlock_events(&app, &report.unlocked_events);
+    let _ = app.emit("liquora://downloads-updated", true);
     Ok(report)
 }
 

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -174,6 +175,7 @@ pub fn parse_player_achievements_json(raw: &str) -> AppResult<Vec<SteamPlayerUnl
 
 pub async fn sync_steam_game_achievements(
     db: &Database,
+    cache_dir: Option<&Path>,
     game_id: &str,
     force_refresh: bool,
 ) -> AppResult<SteamAchievementSyncReport> {
@@ -276,6 +278,17 @@ pub async fn sync_steam_game_achievements(
     } else {
         "local_plugin"
     };
+
+    // Enrich cover art, hero banner, logo, screenshots, description, developer, genres, & release date from Steam Store
+    if let Some(dir) = cache_dir {
+        if let Ok(payload) =
+            crate::services::metadata::fetch_metadata_for_provider(db, "steam", app_id).await
+        {
+            let _ =
+                crate::services::metadata::apply_metadata_payload(db, dir, game_id, &payload, true)
+                    .await;
+        }
+    }
 
     let mut used_cache = false;
 

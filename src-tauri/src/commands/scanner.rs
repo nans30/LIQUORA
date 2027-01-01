@@ -22,10 +22,11 @@ fn spawn_auto_identify_trophies(
         return;
     }
     let db = Arc::clone(&state.db);
+    let cache_dir = state.paths.cache_dir.clone();
     tauri::async_runtime::spawn(async move {
         let mut any_updated = false;
         for gid in game_ids {
-            if steam::sync_steam_game_achievements(&db, &gid, false)
+            if steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
                 .await
                 .is_ok()
             {
