@@ -46,19 +46,19 @@ pub fn create_game(
         .db
         .with_conn(|conn| games::get_game_detail(conn, &record.id))?;
 
-    if matches!(detail.platform.as_str(), "local" | "non_steam") {
-        let db = Arc::clone(&state.db);
-        let cache_dir = state.paths.cache_dir.clone();
-        let gid = detail.id.clone();
-        tauri::async_runtime::spawn(async move {
-            if steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
-                .await
-                .is_ok()
-            {
-                let _ = app_handle.emit("liquora://downloads-updated", true);
-            }
-        });
-    }
+    let db = Arc::clone(&state.db);
+    let cache_dir = state.paths.cache_dir.clone();
+    let gid = detail.id.clone();
+    tauri::async_runtime::spawn(async move {
+        let synced_steam = steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
+            .await
+            .is_ok();
+        if !synced_steam {
+            let _ = crate::services::metadata::auto_fetch_and_apply_metadata(&db, &cache_dir, &gid)
+                .await;
+        }
+        let _ = app_handle.emit("liquora://downloads-updated", true);
+    });
 
     Ok(detail)
 }

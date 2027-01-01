@@ -24,16 +24,24 @@ fn spawn_auto_identify_trophies(
     let db = Arc::clone(&state.db);
     let cache_dir = state.paths.cache_dir.clone();
     tauri::async_runtime::spawn(async move {
-        let mut any_updated = false;
+        let mut updated_since_emit = 0usize;
         for gid in game_ids {
-            if steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
-                .await
-                .is_ok()
-            {
-                any_updated = true;
+            let synced_steam =
+                steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
+                    .await
+                    .is_ok();
+            if !synced_steam {
+                let _ =
+                    crate::services::metadata::auto_fetch_and_apply_metadata(&db, &cache_dir, &gid)
+                        .await;
+            }
+            updated_since_emit += 1;
+            if updated_since_emit >= 2 {
+                let _ = app.emit("liquora://downloads-updated", true);
+                updated_since_emit = 0;
             }
         }
-        if any_updated {
+        if updated_since_emit > 0 {
             let _ = app.emit("liquora://downloads-updated", true);
         }
     });
