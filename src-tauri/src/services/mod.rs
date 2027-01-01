@@ -1,3 +1,4 @@
+pub mod achievements;
 pub mod download_manager;
 pub mod launcher;
 pub mod metadata;
