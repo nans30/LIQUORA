@@ -3,7 +3,22 @@
 All notable changes to **LIQUORA** are documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Conventional Commits](https://www.conventionalcommits.org/).
 
-## [Unreleased]
+## [1.0.0] - 2027-01-01
+
+### Phase 12: Optimization, Testing, Installer & Release (2027-01-01)
+
+#### Added
+- **10,500-Game SQLite Stress Test & Query Plan Audit** (`src-tauri/tests/scale_and_e2e.rs`): bulk inserts 10,500 games, verifies indexed scans via `EXPLAIN QUERY PLAN`, and benchmarks filtered Library, Home Feed, Filters, and Statistics queries (<1s end-to-end).
+- **Full End-to-End Lifecycle Integration Test**: verifies SQLite migrations v1-v6, Game + Collection CRUD, Playtime session tracking, local INK Trophy + automatic INKO 100% Perfect Game award, INK Vault backup + SHA-256 verification + safety-snapshot restore, INK Hunt weekly challenge XP claim, and zero-knowledge AES-256-GCM INK Sync export/import.
+- **Live Performance Telemetry**: `SystemHealth` now reports real backend process RSS memory (`processMemoryBytes` via `sysinfo`) and `startupMs` directly in Settings > Storage & Performance.
+- **Release & Cross-Platform Readiness**: bumped LIQUORA to **`v1.0.0`**, enabled `createUpdaterArtifacts: true` in `src-tauri/tauri.conf.json`, documented signed Ed25519 Tauri auto-updater setup in `docs/RELEASE_CHECKLIST.md`, and added Windows + Linux (`ubuntu-latest`) CI matrix in `.github/workflows/ci.yml`.
+
+### Phase 11: Cloud Sync & Optional Online Features — INK Sync & INK Overlay (2027-01-01)
+
+#### Added
+- **Zero-Knowledge Encryption Engine** (`services::cloud_sync::crypto`): pure-Rust `AES-256-GCM` authenticated encryption with `PBKDF2-HMAC-SHA256` (100,000 iterations), random 16-byte salt & 12-byte nonce, and SHA-256 integrity checks. Passphrase is never written to disk.
+- **Optional Supabase INK Sync & Cloud Save Sync** (`services::cloud_sync`, `CloudSyncPanel`, `docs/SUPABASE_SCHEMA.sql`): opt-in Supabase GoTrue Auth (Sign In / Sign Up / Sign Out), client-side encrypted library/notes/trophies snapshot push & pull via PostgREST, encrypted offline `.liquora.enc` file export/import, and encrypted INK Vault `.zip.enc` cloud save upload/list/download via Supabase Storage.
+- **INK Overlay Prototype** (`services::overlay`, `InkOverlayApp`): lightweight frameless always-on-top secondary window (`?view=overlay`, `Ctrl+Shift+O`, or System Tray menu) displaying live tracked game session timer, clock, and recent INK Trophy unlocks.
 
 ### Phase 10: Plugin System, Customization & Desktop Power Features — INK Workshop & INK Hunt (2027-01-01)
 

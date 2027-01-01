@@ -78,6 +78,8 @@ Every opened connection applies:
 - `db/queries/statistics.rs` & `db/queries/rewind_passport.rs`: Full **INK Pulse** analytics (364-day heatmap, daily streaks, genre weights, monthly reports), **INK Rewind** annual recap generator, and **INK Passport** offline player profile aggregator.
 - `services/vault/*` & `db/queries/vault.rs`: **INK Vault** save game backup engine (local + PCGamingWiki path resolver, Deflate `.zip` archiver with streaming SHA-256 verification, zip-slip-safe restore with automatic pre-restore safety snapshot, and full library JSON export/import).
 - `services/workshop.rs`, `services/ink_hunt.rs`, & `services/desktop.rs`: **INK Workshop** sandboxed theme/plugin registry with `#RRGGBB` validation, **INK Hunt** SQLite weekly challenge evaluator & XP claimer, Windows/Linux auto-start registration, Portable Mode (`portable.flag` -> `./data`) path resolution, native Tauri System Tray integration (`liquora://toggle-big-picture`), and opt-in pure-Rust Discord local IPC Rich Presence.
+- `services/cloud_sync/*` & `services/overlay.rs`: Zero-knowledge `AES-256-GCM + PBKDF2-HMAC-SHA256` encryption engine, optional Supabase GoTrue Auth / PostgREST **INK Sync** / Storage encrypted **Cloud Save Sync** (plus offline `.liquora.enc` bundles), and lightweight always-on-top **INK Overlay** window (`?view=overlay`, `Ctrl+Shift+O`).
+- `tests/scale_and_e2e.rs` & `.github/workflows/ci.yml`: Automated 10,500-game SQLite stress testing, `EXPLAIN QUERY PLAN` index audit, end-to-end lifecycle verification, and Windows + Linux CI verification.
 
 ## 4. IPC Contract (Phase 1)
 

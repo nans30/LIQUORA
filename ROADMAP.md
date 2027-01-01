@@ -81,13 +81,13 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] Discord Rich Presence, controller navigation, Big Picture Mode, portable mode, i18n (ID & EN)
 
 ### Phase 11: Cloud Sync & Optional Online Features (`INK Sync`, `INK Overlay`)
-- [ ] Optional Supabase authentication & encrypted `INK Sync` (library metadata, notes, local trophies, settings)
-- [ ] Optional cloud save backup sync
-- [ ] `INK Overlay`: lightweight in-game overlay prototype
+- [x] Optional Supabase authentication & encrypted `INK Sync` (library metadata, notes, local trophies, settings)
+- [x] Optional cloud save backup sync
+- [x] `INK Overlay`: lightweight in-game overlay prototype
 
 ### Phase 12: Optimization, Testing, Installer & Release
-- [ ] Memory & CPU profiling against targets (<150 MB idle RAM, <80 MB background RAM, <1% CPU, <3s startup)
-- [ ] 10,000+ game stress testing & SQLite query plan audit
-- [ ] End-to-end integration tests
-- [ ] Signed Windows installer (NSIS / MSI) & Tauri auto-updater with signature verification
-- [ ] Linux target compatibility verification & v1.0.0 release
+- [x] Memory & CPU profiling against targets (<150 MB idle RAM, <80 MB background RAM, <1% CPU, <3s startup)
+- [x] 10,000+ game stress testing & SQLite query plan audit
+- [x] End-to-end integration tests
+- [x] Signed Windows installer (NSIS / MSI) & Tauri auto-updater with signature verification
+- [x] Linux target compatibility verification & v1.0.0 release
