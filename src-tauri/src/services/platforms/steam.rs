@@ -347,10 +347,10 @@ pub fn build_steam_app_account_owners() -> std::collections::HashMap<String, (i6
         if !folder_name.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
-        let owner_label = name_by_acc32
-            .get(&folder_name)
-            .cloned()
-            .unwrap_or_else(|| format!("Steam #{folder_name}"));
+        // Only include active Steam accounts present in loginusers.vdf (ignore deleted/orphaned folders)
+        let Some(owner_label) = name_by_acc32.get(&folder_name).cloned() else {
+            continue;
+        };
 
         let cfg = entry.path().join("config").join("localconfig.vdf");
         let Ok(raw) = fs::read_to_string(&cfg) else {

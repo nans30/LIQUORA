@@ -326,8 +326,14 @@ pub fn parse_epic_catcache_json(
     let mut seen = HashSet::new();
 
     for entry in entries {
-        // Skip DLC / add-ons that point to a parent game
-        if entry.main_game_item.is_some() {
+        // Skip DLC / add-ons that point to a parent game (Epic sets {"namespace":"","id":""} on base games)
+        let has_parent_game = entry
+            .main_game_item
+            .as_ref()
+            .and_then(|v| v.get("id"))
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.trim().is_empty());
+        if has_parent_game {
             continue;
         }
         let cats = entry.categories.unwrap_or_default();
@@ -345,23 +351,10 @@ pub fn parse_epic_catcache_json(
         if is_excluded {
             continue;
         }
-        // Must have a releaseInfo appId (real playable app) or explicit "games" category
-        let has_release_app_id = entry
-            .release_info
-            .as_ref()
-            .map(|list| {
-                list.iter().any(|r| {
-                    r.app_id
-                        .as_deref()
-                        .map(str::trim)
-                        .is_some_and(|s| !s.is_empty())
-                })
-            })
-            .unwrap_or(false);
         let is_game_cat = cats
             .iter()
             .any(|c| c.path.to_lowercase().starts_with("games"));
-        if !has_release_app_id && !is_game_cat {
+        if !is_game_cat {
             continue;
         }
 
@@ -478,6 +471,7 @@ mod tests {
                 "namespace": "ns-control",
                 "title": "Control",
                 "categories": [{"path": "games"}, {"path": "public"}],
+                "mainGameItem": {"namespace": "", "id": ""},
                 "releaseInfo": [{"appId": "Calluna"}]
             },
             {

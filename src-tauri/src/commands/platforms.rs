@@ -165,19 +165,25 @@ pub async fn sync_all_games_full(
         Err(_) => 0,
     };
 
-    // 2.5 Backfill Steam account_owner for all existing Steam games in SQLite
+    // 2.5 Backfill Steam account_owner for all existing Steam games in SQLite & purge deleted Steam # entries
     let steam_owners = platforms::steam::build_steam_app_account_owners();
-    if !steam_owners.is_empty() {
-        let _ = state.db.with_conn(|conn| {
-            for (app_id, (_, owner_label)) in &steam_owners {
-                let _ = conn.execute(
-                    "UPDATE games SET account_owner = ?1 WHERE platform = 'steam' AND platform_app_id = ?2",
-                    rusqlite::params![owner_label, app_id],
-                );
-            }
-            Ok(())
-        });
-    }
+    let _ = state.db.with_conn(|conn| {
+        let _ = conn.execute(
+            "DELETE FROM games WHERE platform = 'steam' AND status = 'uninstalled' AND account_owner LIKE 'Steam #%'",
+            [],
+        );
+        let _ = conn.execute(
+            "UPDATE games SET account_owner = NULL WHERE platform = 'steam' AND account_owner LIKE '%Steam #%'",
+            [],
+        );
+        for (app_id, (_, owner_label)) in &steam_owners {
+            let _ = conn.execute(
+                "UPDATE games SET account_owner = ?1 WHERE platform = 'steam' AND platform_app_id = ?2",
+                rusqlite::params![owner_label, app_id],
+            );
+        }
+        Ok(())
+    });
 
     // 3. Collect all games in library to enrich artwork, metadata, and trophies
     let (all_game_ids, total_library_games) = state.db.with_conn(|conn| {
