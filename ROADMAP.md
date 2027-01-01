@@ -68,10 +68,10 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] `INK Passport`: offline-first customizable profile (avatar, banner, username, bio, Level/XP, showcase, favorites, rare trophies)
 
 ### Phase 9: Save Backup & Restore (`INK Vault`)
-- [ ] PCGamingWiki / manual save game path resolver
-- [ ] Automatic versioned save game backup (compressed archives with SHA-256 integrity)
-- [ ] One-click restore with safety snapshot
-- [ ] Full library backup & restore (import/export JSON/archive)
+- [x] PCGamingWiki / manual save game path resolver
+- [x] Automatic versioned save game backup (compressed archives with SHA-256 integrity)
+- [x] One-click restore with safety snapshot
+- [x] Full library backup & restore (import/export JSON/archive)
 
 ### Phase 10: Plugin System, Customization & Desktop Power Features (`INK Workshop`, `INK Hunt`)
 - [ ] Sandboxed plugin architecture for per-game local achievement readers and custom integrations

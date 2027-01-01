@@ -75,6 +75,7 @@ Every opened connection applies:
 - `services/download_manager.rs`: Event-driven (`tokio::sync::Notify`) background download queue worker supporting pause/resume/cancel/retry, persisted in SQLite `download_jobs`, emitting `liquora://downloads-updated`.
 - `services/achievements/*`: Universal **INK Trophy** & **INK Memory** engine (`rarity`, `steam` official read-only Web API sync + cache, `local_plugins` JSON/INI/log save parser, `ink_memory` automatic screenshot capture, and `portability` deduplicated JSON import/export) emitting `liquora://achievement-unlocked`.
 - `db/queries/statistics.rs` & `db/queries/rewind_passport.rs`: Full **INK Pulse** analytics (364-day heatmap, daily streaks, genre weights, monthly reports), **INK Rewind** annual recap generator, and **INK Passport** offline player profile aggregator.
+- `services/vault/*` & `db/queries/vault.rs`: **INK Vault** save game backup engine (local + PCGamingWiki path resolver, Deflate `.zip` archiver with streaming SHA-256 verification, zip-slip-safe restore with automatic pre-restore safety snapshot, and full library JSON export/import).
 
 ## 4. IPC Contract (Phase 1)
 

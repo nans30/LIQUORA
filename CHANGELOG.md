@@ -5,6 +5,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 9: Save Backup & Restore — INK Vault & Full Library Portability (2027-01-01)
+
+#### Added
+- Pure-Rust archive compression and integrity dependencies (`zip` Deflate + `sha2`).
+- **Save Game Path Resolver** (`services::vault::resolver`): local filesystem heuristics (`Saved Games`, `Documents/My Games`, `AppData/Roaming`, `AppData/Local`, `LocalLow`, install subfolders, Steam `userdata/<uid>/<appid>/remote`) plus zero-key **PCGamingWiki** MediaWiki save-path template expansion (`{{Game data/saves|Windows|...}}`).
+- **INK Vault Archiver** (`services::vault::archiver`, `db::queries::vault`): compressed versioned `.zip` archives under `<data_dir>/ink-vault/<game_id>/`, streaming **SHA-256** integrity checksums stored in `save_backups`, on-demand integrity verification, zip-slip traversal protection, and one-click restore that verifies SHA-256 and automatically creates a **pre-restore safety snapshot** before extracting.
+- **Full Library Backup & Restore** (`services::vault::library_backup`): exports and imports the entire LIQUORA library (games, metadata, notes, playtime, collections, emulator profiles, scan directories, offline profile, and INK Trophy records) as a deduplicated JSON bundle.
+- Dedicated **INK Vault** page (`VaultView`, lazy-loaded), `VaultIcon` in Sidebar, `autoBackupSaves` setting in Settings (auto-backing up configured game saves when tracked play sessions end), and quick **Backup Save** action in Game Details.
+
 ### Phase 8: Statistics (INK Pulse & INK Rewind) and Profile (INK Passport) (2027-01-01)
 
 #### Added
