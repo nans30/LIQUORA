@@ -5,6 +5,7 @@ pub mod emulators;
 pub mod games;
 pub mod playtime_analytics;
 pub mod profile;
+pub mod rewind_passport;
 pub mod scan_dirs;
 pub mod sessions;
 pub mod settings;
