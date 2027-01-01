@@ -212,21 +212,21 @@ export function PlatformSyncModal({
 
         {report ? (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {report.platforms.map((p) => (
                 <div
                   key={p.platform}
-                  className="rounded-[6px] bg-[#121216] border border-white/[0.07] p-2.5 space-y-1"
+                  className="rounded-[6px] bg-[#121216] border border-white/[0.07] p-3 space-y-1.5"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-semibold text-[#F5F5F5] truncate">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#F5F5F5]">
                       {p.label}
                     </span>
                     <StatusBadge tone={p.detectedLauncher ? "cyan" : "neutral"}>
-                      {p.detectedLauncher ? `${p.gamesFound}` : "N/A"}
+                      {p.detectedLauncher ? `${p.gamesFound}` : "Action Needed"}
                     </StatusBadge>
                   </div>
-                  <p className="text-[10px] font-mono text-[#92929D] line-clamp-2">
+                  <p className="text-[11px] font-mono text-[#92929D] leading-relaxed break-words">
                     {p.detectedLauncher && !p.note
                       ? `${p.newGames} new`
                       : p.note ?? `${p.newGames} new`}

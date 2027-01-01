@@ -42,6 +42,20 @@ pub async fn download_and_cache_artwork(
         )));
     }
 
+    if let Some(ct) = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+    {
+        if !ct.to_lowercase().starts_with("image/")
+            && !ct.to_lowercase().starts_with("application/octet-stream")
+        {
+            return Err(AppError::Internal(format!(
+                "Artwork URL returned non-image content-type: {ct}"
+            )));
+        }
+    }
+
     let bytes = resp
         .bytes()
         .await

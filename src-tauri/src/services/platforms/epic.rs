@@ -331,15 +331,37 @@ pub fn parse_epic_catcache_json(
             continue;
         }
         let cats = entry.categories.unwrap_or_default();
-        let is_game = cats.iter().any(|c| {
-            let p = c.path.to_lowercase();
-            p == "games" || p == "games/edition/base"
-        });
         let is_excluded = cats.iter().any(|c| {
             let p = c.path.to_lowercase();
-            p.contains("addons") || p.contains("engines") || p.contains("plugins")
+            p.contains("addons")
+                || p.contains("engines")
+                || p.contains("plugins")
+                || p.contains("dlc")
+                || p.contains("soundtrack")
+                || p.contains("digitalextras")
+                || p.contains("editor")
+                || p.contains("testing")
         });
-        if !is_game || is_excluded {
+        if is_excluded {
+            continue;
+        }
+        // Must have a releaseInfo appId (real playable app) or explicit "games" category
+        let has_release_app_id = entry
+            .release_info
+            .as_ref()
+            .map(|list| {
+                list.iter().any(|r| {
+                    r.app_id
+                        .as_deref()
+                        .map(str::trim)
+                        .is_some_and(|s| !s.is_empty())
+                })
+            })
+            .unwrap_or(false);
+        let is_game_cat = cats
+            .iter()
+            .any(|c| c.path.to_lowercase().starts_with("games"));
+        if !has_release_app_id && !is_game_cat {
             continue;
         }
 

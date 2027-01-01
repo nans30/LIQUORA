@@ -290,30 +290,42 @@ pub async fn apply_metadata_payload(
             ("logo", payload.logo_url.as_deref(), true),
         ] {
             if let Some(url) = url_opt {
-                let local_file = artwork_cache::download_and_cache_artwork(
-                    &client, cache_dir, game_id, kind, url,
-                )
-                .await
-                .ok()
-                .map(|p| p.display().to_string());
-
-                let _ = db.with_conn(|conn| {
-                    games::upsert_game_media(
-                        conn,
-                        &UpsertMediaInput {
-                            game_id: game_id.to_string(),
-                            kind: kind.to_string(),
-                            file_path: local_file,
-                            remote_url: Some(url.to_string()),
-                            is_primary: primary,
-                        },
+                let candidates = build_artwork_fallback_urls(kind, url);
+                let mut downloaded: Option<(String, String)> = None;
+                for candidate_url in candidates {
+                    if let Ok(path) = artwork_cache::download_and_cache_artwork(
+                        &client,
+                        cache_dir,
+                        game_id,
+                        kind,
+                        &candidate_url,
                     )
-                });
+                    .await
+                    {
+                        downloaded = Some((path.display().to_string(), candidate_url));
+                        break;
+                    }
+                }
+
+                if let Some((local_file, resolved_url)) = downloaded {
+                    let _ = db.with_conn(|conn| {
+                        games::upsert_game_media(
+                            conn,
+                            &UpsertMediaInput {
+                                game_id: game_id.to_string(),
+                                kind: kind.to_string(),
+                                file_path: Some(local_file),
+                                remote_url: Some(resolved_url),
+                                is_primary: primary,
+                            },
+                        )
+                    });
+                }
             }
         }
 
         for shot_url in payload.screenshot_urls.iter().take(4) {
-            let local_file = artwork_cache::download_and_cache_artwork(
+            if let Ok(path) = artwork_cache::download_and_cache_artwork(
                 &client,
                 cache_dir,
                 game_id,
@@ -321,25 +333,53 @@ pub async fn apply_metadata_payload(
                 shot_url,
             )
             .await
-            .ok()
-            .map(|p| p.display().to_string());
-
-            let _ = db.with_conn(|conn| {
-                games::upsert_game_media(
-                    conn,
-                    &UpsertMediaInput {
-                        game_id: game_id.to_string(),
-                        kind: "screenshot".to_string(),
-                        file_path: local_file,
-                        remote_url: Some(shot_url.clone()),
-                        is_primary: false,
-                    },
-                )
-            });
+            {
+                let local_file = path.display().to_string();
+                let _ = db.with_conn(|conn| {
+                    games::upsert_game_media(
+                        conn,
+                        &UpsertMediaInput {
+                            game_id: game_id.to_string(),
+                            kind: "screenshot".to_string(),
+                            file_path: Some(local_file),
+                            remote_url: Some(shot_url.clone()),
+                            is_primary: false,
+                        },
+                    )
+                });
+            }
         }
     }
 
     db.with_conn(|conn| games::get_game_detail(conn, game_id))
+}
+
+fn build_artwork_fallback_urls(kind: &str, primary_url: &str) -> Vec<String> {
+    let mut urls = vec![primary_url.to_string()];
+    if let Some((base, _)) = primary_url.rsplit_once('/') {
+        if primary_url.contains("steamstatic.com/steam/apps/") {
+            match kind {
+                "cover" => {
+                    for suffix in ["library_600x900.jpg", "header.jpg", "capsule_616x353.jpg"] {
+                        let candidate = format!("{base}/{suffix}");
+                        if !urls.contains(&candidate) {
+                            urls.push(candidate);
+                        }
+                    }
+                }
+                "banner" => {
+                    for suffix in ["page_bg_generated_v6b.jpg", "header.jpg"] {
+                        let candidate = format!("{base}/{suffix}");
+                        if !urls.contains(&candidate) {
+                            urls.push(candidate);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    urls
 }
 
 fn load_secrets(conn: &Connection) -> AppResult<ProviderSecrets> {

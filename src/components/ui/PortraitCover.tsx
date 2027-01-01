@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { PlayIcon, StarIcon } from "@/components/icons/LiquoraIcons";
 import { resolveMediaSrc } from "@/lib/ipc";
 import { StatusBadge } from "./Badge";
@@ -35,6 +35,13 @@ export function PortraitCover({
   onContextMenu,
 }: PortraitCoverProps) {
   const resolvedImage = resolveMediaSrc(imageUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedImage]);
+
+  const showImage = Boolean(resolvedImage) && !imgFailed;
   const monogram = title
     .split(/\s+/)
     .slice(0, 2)
@@ -57,13 +64,14 @@ export function PortraitCover({
         className="block w-full text-left flex-1 flex flex-col"
       >
         <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#121216]">
-          {resolvedImage ? (
+          {showImage && resolvedImage ? (
             <img
               src={resolvedImage}
               alt={title}
               width={400}
               height={600}
               loading="lazy"
+              onError={() => setImgFailed(true)}
               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
             />
           ) : (
