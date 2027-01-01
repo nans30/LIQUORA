@@ -63,9 +63,9 @@ All phases are executed incrementally. Every completed phase must compile, pass 
 - [x] `INK Memory`: automatic screenshot capture on trophy unlock
 
 ### Phase 8: Statistics (`INK Pulse`, `INK Rewind`) & Profile (`INK Passport`)
-- [ ] Statistics dashboard (Total Games, Total Playtime, Total Achievements, Most Played, Favorite Genres, Gaming Activity Heatmap, Weekly Chart, Monthly Report, Completion Rate, Longest Session, Gaming Streak)
-- [ ] `INK Rewind`: annual gaming recap generator
-- [ ] `INK Passport`: offline-first customizable profile (avatar, banner, username, bio, Level/XP, showcase, favorites, rare trophies)
+- [x] Statistics dashboard (Total Games, Total Playtime, Total Achievements, Most Played, Favorite Genres, Gaming Activity Heatmap, Weekly Chart, Monthly Report, Completion Rate, Longest Session, Gaming Streak)
+- [x] `INK Rewind`: annual gaming recap generator
+- [x] `INK Passport`: offline-first customizable profile (avatar, banner, username, bio, Level/XP, showcase, favorites, rare trophies)
 
 ### Phase 9: Save Backup & Restore (`INK Vault`)
 - [ ] PCGamingWiki / manual save game path resolver

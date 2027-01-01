@@ -74,6 +74,7 @@ Every opened connection applies:
 - `services/metadata/*`: Modular metadata & artwork providers (`steam_store`, `pcgamingwiki`, `external_providers` for SteamGridDB/RAWG/IGDB), fallback chain merger, and `<cache_dir>/artwork/` local disk cache (`artwork_cache`).
 - `services/download_manager.rs`: Event-driven (`tokio::sync::Notify`) background download queue worker supporting pause/resume/cancel/retry, persisted in SQLite `download_jobs`, emitting `liquora://downloads-updated`.
 - `services/achievements/*`: Universal **INK Trophy** & **INK Memory** engine (`rarity`, `steam` official read-only Web API sync + cache, `local_plugins` JSON/INI/log save parser, `ink_memory` automatic screenshot capture, and `portability` deduplicated JSON import/export) emitting `liquora://achievement-unlocked`.
+- `db/queries/statistics.rs` & `db/queries/rewind_passport.rs`: Full **INK Pulse** analytics (364-day heatmap, daily streaks, genre weights, monthly reports), **INK Rewind** annual recap generator, and **INK Passport** offline player profile aggregator.
 
 ## 4. IPC Contract (Phase 1)
 

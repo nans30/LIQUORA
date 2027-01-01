@@ -5,6 +5,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Phase 8: Statistics (INK Pulse & INK Rewind) and Profile (INK Passport) (2027-01-01)
+
+#### Added
+- **Statistics SQLite Aggregation Engine** (`db::queries::statistics`): Total Games, Total Playtime (local vs platform split), Total Achievements & Completion Rate, Longest Gaming Session (with game & date), Current & Best Daily Gaming Streaks, 52-week / 364-day Gaming Activity Heatmap, Top 10 Most Played Games, Favorite Genres distribution, and Monthly Gaming Report (with previous-month delta, top game, and busiest day).
+- **INK Rewind Annual Recap** (`db::queries::rewind_passport::get_annual_rewind`, `InkRewindView`): offline-first Spotify Wrapped-style yearly story deck with year selector, 4 interactive slides (Year in Flow & Gamer Archetype, Top Worlds, 12-Month Rhythm & Genres, Trophy Crown & Rarest Trophy), and keyboard navigation.
+- **INK Passport Offline Profile** (`db::queries::rewind_passport::get_passport_overview`, upgraded `ProfileView`, Sidebar avatar preview): custom local Avatar & Banner picker, live XP progress bar to next level, Gaming Statistics summary, pinned Achievement Showcase (synced with INK Trophy), Rare Trophies cabinet (Diamond/Legendary/INKO), and Favorite Games portrait shelf.
+- **Route Code-Splitting (`React.lazy` + `Suspense`)** in `App.tsx` reducing main startup JS bundle from 510 kB to 382 kB.
+
 ### Phase 7: Universal Achievement System — INK Trophy & INK Memory (2027-01-01)
 
 #### Added
