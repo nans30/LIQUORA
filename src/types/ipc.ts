@@ -121,6 +121,7 @@ export interface GameCardItem {
   title: string;
   platform: GamePlatform;
   platformAppId: string | null;
+  accountOwner?: string | null;
   status: GameStatus;
   releaseYear: number | null;
   genres: string[];
@@ -171,6 +172,7 @@ export interface GameDetail {
   title: string;
   platform: GamePlatform;
   platformAppId: string | null;
+  accountOwner?: string | null;
   executablePath: string | null;
   installDir: string | null;
   launchArgs: string | null;
@@ -256,6 +258,7 @@ export interface UpdateGameInput {
   title: string;
   platform: GamePlatform;
   platformAppId: string | null;
+  accountOwner?: string | null;
   executablePath: string | null;
   installDir: string | null;
   launchArgs: string | null;
@@ -479,6 +482,7 @@ export interface PlatformDetectedGame {
   gameVersion: string | null;
   status?: "installed" | "uninstalled" | string;
   platformPlaytimeSeconds?: number;
+  accountOwner?: string | null;
   alreadyImported: boolean;
   duplicateReason: string | null;
 }
@@ -508,6 +512,7 @@ export interface ImportPlatformGameInput {
   gameVersion: string | null;
   status?: "installed" | "uninstalled" | string;
   platformPlaytimeSeconds?: number;
+  accountOwner?: string | null;
 }
 
 export interface SteamIntegrationConfig {

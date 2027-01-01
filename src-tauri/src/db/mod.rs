@@ -95,7 +95,7 @@ mod tests {
             })
             .expect("inspect db");
 
-        assert_eq!(schema_ver, 6);
+        assert_eq!(schema_ver, 7);
         assert_eq!(journal_mode.to_lowercase(), "wal");
         assert!(tables >= 17);
         assert!(db_path.exists());

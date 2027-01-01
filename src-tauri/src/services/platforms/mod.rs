@@ -37,6 +37,7 @@ pub fn detect_installed_platforms(
     filter_platforms: Option<&[String]>,
 ) -> AppResult<PlatformDetectionReport> {
     let existing = load_existing_platform_index(conn)?;
+    let steam_owners = steam::build_steam_app_account_owners();
     let mut statuses = Vec::new();
     let mut detected_games = Vec::new();
 
@@ -51,7 +52,14 @@ pub fn detect_installed_platforms(
         let mut new_count = 0usize;
 
         for raw in raw_games {
-            let enriched = enrich_with_duplicate_status(raw, "installed", 0, &existing);
+            let owner = if raw.platform == "steam" {
+                steam_owners
+                    .get(&raw.platform_app_id)
+                    .map(|(_, o)| o.clone())
+            } else {
+                None
+            };
+            let enriched = enrich_with_duplicate_status(raw, "installed", 0, owner, &existing);
             if !enriched.already_imported {
                 new_count += 1;
             }
@@ -100,15 +108,20 @@ pub async fn detect_owned_uninstalled_platforms(
 
     let mut statuses = Vec::new();
     let mut detected_games = Vec::new();
+    let steam_owners = steam::build_steam_app_account_owners();
+    let default_steam_persona = steam::detect_local_steam_account().map(|a| a.persona_name);
 
-    // 1. Steam Owned / Uninstalled via official Steam Web API (GetOwnedGames)
+    // 1. Steam Owned / Uninstalled across ALL local Steam accounts (plus official Web API if configured)
+    let mut seen_steam_ids = HashSet::new();
+    let mut steam_found = 0usize;
+    let mut steam_new = 0usize;
+    let mut steam_note: Option<String> = None;
+
     match steam_api::fetch_owned_steam_games(db).await {
         Ok(owned_steam) => {
-            let mut found = 0usize;
-            let mut new_count = 0usize;
             for item in owned_steam {
                 let app_id = item.appid.to_string();
-                if installed_steam_ids.contains(&app_id) {
+                if installed_steam_ids.contains(&app_id) || !seen_steam_ids.insert(app_id.clone()) {
                     continue;
                 }
                 let title = item
@@ -118,6 +131,10 @@ pub async fn detect_owned_uninstalled_platforms(
                     .filter(|s| !s.is_empty())
                     .map(ToOwned::to_owned)
                     .unwrap_or_else(|| format!("Steam App {app_id}"));
+                let owner = steam_owners
+                    .get(&app_id)
+                    .map(|(_, o)| o.clone())
+                    .or_else(|| default_steam_persona.clone());
                 let raw = RawPlatformGame {
                     title,
                     platform: "steam".to_string(),
@@ -132,38 +149,74 @@ pub async fn detect_owned_uninstalled_platforms(
                     raw,
                     "uninstalled",
                     item.playtime_forever.max(0) * 60,
+                    owner,
                     &existing,
                 );
-                found += 1;
+                steam_found += 1;
                 if !enriched.already_imported {
-                    new_count += 1;
+                    steam_new += 1;
                 }
                 detected_games.push(enriched);
             }
-            statuses.push(PlatformStatusSummary {
-                platform: "steam".to_string(),
-                label: "Steam (Owned)".to_string(),
-                detected_launcher: true,
-                games_found: found,
-                new_games: new_count,
-                note: if found == 0 {
-                    Some("All owned Steam games are already installed locally".to_string())
-                } else {
-                    None
-                },
-            });
         }
         Err(err) => {
-            statuses.push(PlatformStatusSummary {
-                platform: "steam".to_string(),
-                label: "Steam (Owned)".to_string(),
-                detected_launcher: false,
-                games_found: 0,
-                new_games: 0,
-                note: Some(err.to_string()),
-            });
+            steam_note = Some(err.to_string());
         }
     }
+
+    // Also include uninstalled games from secondary Steam accounts found in local userdata
+    for (app_id, (mins, owner_label)) in &steam_owners {
+        if installed_steam_ids.contains(app_id) || !seen_steam_ids.insert(app_id.clone()) {
+            continue;
+        }
+        let resolved_title =
+            crate::services::metadata::fetch_metadata_for_provider(db, "steam", app_id)
+                .await
+                .ok()
+                .and_then(|p| p.title)
+                .unwrap_or_else(|| format!("Steam App {app_id}"));
+        let raw = RawPlatformGame {
+            title: resolved_title,
+            platform: "steam".to_string(),
+            platform_app_id: app_id.clone(),
+            install_dir: String::new(),
+            executable_path: None,
+            launch_uri: Some(format!("steam://install/{app_id}")),
+            size_bytes: 0,
+            game_version: None,
+        };
+        let enriched = enrich_with_duplicate_status(
+            raw,
+            "uninstalled",
+            (*mins).max(0) * 60,
+            Some(owner_label.clone()),
+            &existing,
+        );
+        steam_found += 1;
+        if !enriched.already_imported {
+            steam_new += 1;
+        }
+        detected_games.push(enriched);
+    }
+
+    let steam_accounts_count = steam::detect_all_local_steam_accounts().len();
+    statuses.push(PlatformStatusSummary {
+        platform: "steam".to_string(),
+        label: if steam_accounts_count > 1 {
+            format!("Steam ({steam_accounts_count} Accounts)")
+        } else {
+            "Steam (Owned)".to_string()
+        },
+        detected_launcher: steam_found > 0 || steam_accounts_count > 0,
+        games_found: steam_found,
+        new_games: steam_new,
+        note: if steam_found > 0 {
+            None
+        } else {
+            steam_note
+                .or_else(|| Some("All owned Steam games are already installed locally".to_string()))
+        },
+    });
 
     // 2. Epic Games Owned / Uninstalled via local catcache.bin (Zero API key)
     let (epic_detected, epic_owned, epic_note) =
@@ -171,7 +224,7 @@ pub async fn detect_owned_uninstalled_platforms(
     let mut epic_found = 0usize;
     let mut epic_new = 0usize;
     for raw in epic_owned {
-        let enriched = enrich_with_duplicate_status(raw, "uninstalled", 0, &existing);
+        let enriched = enrich_with_duplicate_status(raw, "uninstalled", 0, None, &existing);
         epic_found += 1;
         if !enriched.already_imported {
             epic_new += 1;
@@ -239,12 +292,16 @@ pub fn import_platform_games(
                 } else {
                     "installed"
                 };
-                if target_status == "uninstalled" || item.platform_playtime_seconds > 0 {
+                if target_status == "uninstalled"
+                    || item.platform_playtime_seconds > 0
+                    || item.account_owner.is_some()
+                {
                     let _ = conn.execute(
-                        "UPDATE games SET status = ?1, platform_playtime_seconds = ?2 WHERE id = ?3",
+                        "UPDATE games SET status = ?1, platform_playtime_seconds = ?2, account_owner = COALESCE(?3, account_owner) WHERE id = ?4",
                         params![
                             target_status,
                             item.platform_playtime_seconds.max(0),
+                            item.account_owner,
                             record.id
                         ],
                     );
@@ -304,6 +361,7 @@ fn enrich_with_duplicate_status(
     raw: RawPlatformGame,
     status: &str,
     platform_playtime_seconds: i64,
+    account_owner: Option<String>,
     existing: &ExistingIndex,
 ) -> PlatformDetectedGame {
     let key = (raw.platform.clone(), raw.platform_app_id.clone());
@@ -334,6 +392,7 @@ fn enrich_with_duplicate_status(
         game_version: raw.game_version,
         status: status.to_string(),
         platform_playtime_seconds,
+        account_owner,
         already_imported,
         duplicate_reason,
     }
@@ -362,6 +421,7 @@ mod tests {
             game_version: None,
             status: "installed".to_string(),
             platform_playtime_seconds: 0,
+            account_owner: Some("BakmieKering".to_string()),
         };
 
         let first = db
@@ -392,6 +452,7 @@ mod tests {
             },
             "installed",
             0,
+            Some("BakmieKering".to_string()),
             &idx,
         );
         assert!(enriched.already_imported);
@@ -408,6 +469,7 @@ mod tests {
             game_version: None,
             status: "uninstalled".to_string(),
             platform_playtime_seconds: 5400,
+            account_owner: Some("AltAccount".to_string()),
         };
         let imp = db
             .with_conn(|conn| import_platform_games(conn, &[uninstalled_item]))

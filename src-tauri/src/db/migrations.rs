@@ -41,6 +41,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0006_ink_hunt",
         sql: include_str!("../../migrations/0006_ink_hunt.sql"),
     },
+    Migration {
+        version: 7,
+        name: "0007_game_account_owner",
+        sql: include_str!("../../migrations/0007_game_account_owner.sql"),
+    },
 ];
 
 pub fn run_migrations(conn: &Connection) -> AppResult<()> {
@@ -96,11 +101,11 @@ mod tests {
         run_migrations(&conn).expect("first migration run");
         run_migrations(&conn).expect("second migration run");
 
-        assert_eq!(current_schema_version(&conn).expect("version"), 6);
+        assert_eq!(current_schema_version(&conn).expect("version"), 7);
 
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
-        assert_eq!(count, 6);
+        assert_eq!(count, 7);
     }
 }

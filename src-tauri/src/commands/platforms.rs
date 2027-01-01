@@ -119,6 +119,7 @@ pub async fn sync_all_games_full(
             game_version: g.game_version,
             status: "installed".to_string(),
             platform_playtime_seconds: g.platform_playtime_seconds,
+            account_owner: g.account_owner,
         })
         .collect();
     let installed_imported = if installed_inputs.is_empty() {
@@ -149,6 +150,7 @@ pub async fn sync_all_games_full(
                     game_version: g.game_version,
                     status: "uninstalled".to_string(),
                     platform_playtime_seconds: g.platform_playtime_seconds,
+                    account_owner: g.account_owner,
                 })
                 .collect();
             if inputs.is_empty() {
@@ -162,6 +164,20 @@ pub async fn sync_all_games_full(
         }
         Err(_) => 0,
     };
+
+    // 2.5 Backfill Steam account_owner for all existing Steam games in SQLite
+    let steam_owners = platforms::steam::build_steam_app_account_owners();
+    if !steam_owners.is_empty() {
+        let _ = state.db.with_conn(|conn| {
+            for (app_id, (_, owner_label)) in &steam_owners {
+                let _ = conn.execute(
+                    "UPDATE games SET account_owner = ?1 WHERE platform = 'steam' AND platform_app_id = ?2",
+                    rusqlite::params![owner_label, app_id],
+                );
+            }
+            Ok(())
+        });
+    }
 
     // 3. Collect all games in library to enrich artwork, metadata, and trophies
     let (all_game_ids, total_library_games) = state.db.with_conn(|conn| {

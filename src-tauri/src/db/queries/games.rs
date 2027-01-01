@@ -345,7 +345,8 @@ pub fn list_games(conn: &Connection, query: &LibraryQueryInput) -> AppResult<Vec
             (SELECT COALESCE(file_path, remote_url) FROM game_media m WHERE m.game_id = g.id AND m.kind = 'banner' ORDER BY m.is_primary DESC, m.created_at DESC LIMIT 1) AS banner_path,
             (SELECT COALESCE(file_path, remote_url) FROM game_media m WHERE m.game_id = g.id AND m.kind = 'logo' ORDER BY m.is_primary DESC, m.created_at DESC LIMIT 1) AS logo_path,
             (SELECT COUNT(*) FROM achievement_unlocks u WHERE u.game_id = g.id) AS ach_unlocked,
-            (SELECT COUNT(*) FROM achievements a WHERE a.game_id = g.id) AS ach_total
+            (SELECT COUNT(*) FROM achievements a WHERE a.game_id = g.id) AS ach_total,
+            g.account_owner
          FROM games g
          {order_clause}"
     );
@@ -361,6 +362,7 @@ pub fn list_games(conn: &Connection, query: &LibraryQueryInput) -> AppResult<Vec
             title: row.get(1)?,
             platform: row.get(2)?,
             platform_app_id: row.get(3)?,
+            account_owner: row.get(21)?,
             status: row.get(4)?,
             release_year: row.get(5)?,
             genres: parse_genres(&genres_raw),
@@ -547,7 +549,7 @@ pub fn get_game_detail(conn: &Connection, id: &str) -> AppResult<GameDetail> {
             release_date, release_year, genres_json, system_requirements_json,
             game_size_bytes, game_version, save_game_dir, personal_notes,
             local_playtime_seconds, platform_playtime_seconds, last_played_at,
-            is_favorite, is_hidden, added_at, updated_at
+            is_favorite, is_hidden, added_at, updated_at, account_owner
          FROM games
          WHERE id = ?1",
         params![id],
@@ -565,6 +567,7 @@ pub fn get_game_detail(conn: &Connection, id: &str) -> AppResult<GameDetail> {
                 title: row.get(1)?,
                 platform: row.get(2)?,
                 platform_app_id: row.get(3)?,
+                account_owner: row.get(30)?,
                 executable_path: row.get(4)?,
                 install_dir: row.get(5)?,
                 launch_args: row.get(6)?,

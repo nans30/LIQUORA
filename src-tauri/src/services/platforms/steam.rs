@@ -224,13 +224,35 @@ pub struct LocalSteamAccount {
 }
 
 pub fn detect_local_steam_account() -> Option<LocalSteamAccount> {
-    let steam_root = locate_steam_root()?;
+    let accounts = detect_all_local_steam_accounts();
+    accounts
+        .iter()
+        .find(|a| a.most_recent)
+        .cloned()
+        .or_else(|| accounts.into_iter().next())
+}
+
+pub fn detect_all_local_steam_accounts() -> Vec<LocalSteamAccount> {
+    let Some(steam_root) = locate_steam_root() else {
+        return Vec::new();
+    };
     let loginusers_path = steam_root.join("config").join("loginusers.vdf");
-    let raw = fs::read_to_string(loginusers_path).ok()?;
-    parse_loginusers_vdf(&raw)
+    let Ok(raw) = fs::read_to_string(loginusers_path) else {
+        return Vec::new();
+    };
+    parse_all_loginusers_vdf(&raw)
 }
 
 pub fn parse_loginusers_vdf(content: &str) -> Option<LocalSteamAccount> {
+    let accounts = parse_all_loginusers_vdf(content);
+    accounts
+        .iter()
+        .find(|a| a.most_recent)
+        .cloned()
+        .or_else(|| accounts.into_iter().next())
+}
+
+pub fn parse_all_loginusers_vdf(content: &str) -> Vec<LocalSteamAccount> {
     let mut accounts: Vec<LocalSteamAccount> = Vec::new();
     let mut current_id: Option<String> = None;
     let mut current_persona = String::new();
@@ -293,10 +315,62 @@ pub fn parse_loginusers_vdf(content: &str) -> Option<LocalSteamAccount> {
     }
 
     accounts
-        .iter()
-        .find(|a| a.most_recent)
-        .cloned()
-        .or_else(|| accounts.into_iter().next())
+}
+
+/// Maps every Steam AppID found across all local Steam `userdata/<account32>/config/localconfig.vdf`
+/// files to `(max_playtime_minutes, comma_separated_owner_names)`.
+pub fn build_steam_app_account_owners() -> std::collections::HashMap<String, (i64, String)> {
+    let Some(steam_root) = locate_steam_root() else {
+        return std::collections::HashMap::new();
+    };
+    let userdata = steam_root.join("userdata");
+    let Ok(entries) = fs::read_dir(&userdata) else {
+        return std::collections::HashMap::new();
+    };
+
+    let accounts = detect_all_local_steam_accounts();
+    let mut name_by_acc32: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    for acc in accounts {
+        if let Ok(id64) = acc.steam_id.parse::<u64>() {
+            if let Some(id32) = id64.checked_sub(76_561_197_960_265_728) {
+                name_by_acc32.insert(id32.to_string(), acc.persona_name);
+            }
+        }
+    }
+
+    let mut per_app: std::collections::HashMap<u64, (i64, Vec<String>)> =
+        std::collections::HashMap::new();
+
+    for entry in entries.flatten() {
+        let folder_name = entry.file_name().to_string_lossy().to_string();
+        if !folder_name.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let owner_label = name_by_acc32
+            .get(&folder_name)
+            .cloned()
+            .unwrap_or_else(|| format!("Steam #{folder_name}"));
+
+        let cfg = entry.path().join("config").join("localconfig.vdf");
+        let Ok(raw) = fs::read_to_string(&cfg) else {
+            continue;
+        };
+        for (appid, mins) in parse_localconfig_apps_vdf(&raw) {
+            let slot = per_app.entry(appid).or_insert_with(|| (0, Vec::new()));
+            if mins > slot.0 {
+                slot.0 = mins;
+            }
+            if !slot.1.contains(&owner_label) {
+                slot.1.push(owner_label.clone());
+            }
+        }
+    }
+
+    per_app
+        .into_iter()
+        .map(|(appid, (mins, owners))| (appid.to_string(), (mins, owners.join(", "))))
+        .collect()
 }
 
 pub fn detect_local_steam_apps_from_userdata(steam_id64: Option<&str>) -> Vec<(u64, i64)> {

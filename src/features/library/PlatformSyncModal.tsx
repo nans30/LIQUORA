@@ -126,6 +126,7 @@ export function PlatformSyncModal({
         gameVersion: g.gameVersion,
         status: g.status ?? (tab === "uninstalled" ? "uninstalled" : "installed"),
         platformPlaytimeSeconds: g.platformPlaytimeSeconds ?? 0,
+        accountOwner: g.accountOwner ?? null,
       }));
       await onImport(payload);
       onClose();
@@ -311,6 +312,9 @@ export function PlatformSyncModal({
                             <StatusBadge tone="neutral">
                               {PLATFORM_LABELS[g.platform]}
                             </StatusBadge>
+                            {g.accountOwner ? (
+                              <StatusBadge tone="cyan">{g.accountOwner}</StatusBadge>
+                            ) : null}
                             {isUninstalled ? (
                               <StatusBadge tone="purple">Uninstalled</StatusBadge>
                             ) : null}

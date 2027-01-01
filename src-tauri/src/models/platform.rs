@@ -19,6 +19,8 @@ pub struct PlatformDetectedGame {
     pub status: String,
     #[serde(default)]
     pub platform_playtime_seconds: i64,
+    #[serde(default)]
+    pub account_owner: Option<String>,
     pub already_imported: bool,
     pub duplicate_reason: Option<String>,
 }
@@ -56,6 +58,8 @@ pub struct ImportPlatformGameInput {
     pub status: String,
     #[serde(default)]
     pub platform_playtime_seconds: i64,
+    #[serde(default)]
+    pub account_owner: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

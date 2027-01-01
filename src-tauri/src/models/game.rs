@@ -28,6 +28,8 @@ pub struct GameCardItem {
     pub title: String,
     pub platform: String,
     pub platform_app_id: Option<String>,
+    #[serde(default)]
+    pub account_owner: Option<String>,
     pub status: String,
     pub release_year: Option<i64>,
     pub genres: Vec<String>,
@@ -86,6 +88,8 @@ pub struct GameDetail {
     pub title: String,
     pub platform: String,
     pub platform_app_id: Option<String>,
+    #[serde(default)]
+    pub account_owner: Option<String>,
     pub executable_path: Option<String>,
     pub install_dir: Option<String>,
     pub launch_args: Option<String>,

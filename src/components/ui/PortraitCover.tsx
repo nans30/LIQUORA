@@ -9,6 +9,7 @@ interface PortraitCoverProps {
   subtitle?: string;
   releaseYear?: number | null;
   genres?: string[];
+  accountOwner?: string | null;
   imageUrl?: string | null;
   isFavorite?: boolean;
   isMissing?: boolean;
@@ -25,6 +26,7 @@ export function PortraitCover({
   subtitle,
   releaseYear,
   genres = [],
+  accountOwner,
   imageUrl,
   isFavorite = false,
   isMissing = false,
@@ -87,6 +89,17 @@ export function PortraitCover({
               </span>
             </div>
           )}
+
+          {accountOwner ? (
+            <div className="absolute top-2.5 left-2.5 max-w-[62%]">
+              <span
+                title={`Account: ${accountOwner}`}
+                className="inline-block px-2 py-0.5 rounded-[4px] bg-[#0A0A0C]/85 border border-[#00E5FF]/35 font-mono text-[10px] text-[#00E5FF] truncate max-w-full"
+              >
+                {accountOwner}
+              </span>
+            </div>
+          ) : null}
 
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
             {isMissing ? <StatusBadge tone="danger">Missing</StatusBadge> : null}

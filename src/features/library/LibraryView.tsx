@@ -103,6 +103,7 @@ export function LibraryView({
   const [containerWidth, setContainerWidth] = useState(1040);
   const [searchDraft, setSearchDraft] = useState(query.search ?? "");
   const [facetRailOpen, setFacetRailOpen] = useState(true);
+  const [selectedAccount, setSelectedAccount] = useState<string>("all");
   const [contextMenu, setContextMenu] = useState<{
     open: boolean;
     x: number;
@@ -142,7 +143,28 @@ export function LibraryView({
     return 2;
   }, [containerWidth]);
 
-  const rowCount = viewMode === "grid" ? Math.ceil(games.length / columns) : games.length;
+  const accountCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of games) {
+      if (!g.accountOwner) continue;
+      for (const acc of g.accountOwner.split(",").map((s) => s.trim()).filter(Boolean)) {
+        map.set(acc, (map.get(acc) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [games]);
+
+  const displayedGames = useMemo(() => {
+    if (selectedAccount === "all") return games;
+    return games.filter((g) =>
+      (g.accountOwner ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .includes(selectedAccount),
+    );
+  }, [games, selectedAccount]);
+
+  const rowCount = viewMode === "grid" ? Math.ceil(displayedGames.length / columns) : displayedGames.length;
   const estimatedRowHeight = useMemo(() => {
     if (viewMode === "list") return 76;
     const gap = 16;
@@ -651,6 +673,47 @@ export function LibraryView({
                 })}
               </div>
             </div>
+
+            {accountCounts.size > 0 ? (
+              <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
+                    Accounts
+                  </p>
+                  {selectedAccount !== "all" ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAccount("all")}
+                      className="font-mono text-[10px] text-[#00E5FF] hover:underline"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+                <div className="space-y-1">
+                  {Array.from(accountCounts.entries()).map(([acc, count]) => {
+                    const active = selectedAccount === acc;
+                    return (
+                      <button
+                        key={acc}
+                        type="button"
+                        onClick={() => setSelectedAccount(active ? "all" : acc)}
+                        className={`w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded-[4px] text-xs transition-colors ${
+                          active
+                            ? "text-[#00E5FF] bg-white/[0.05] font-semibold"
+                            : "text-[#D4D4DC] hover:text-[#F5F5F5] hover:bg-white/[0.03]"
+                        }`}
+                      >
+                        <span className="truncate">{acc}</span>
+                        <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </aside>
         ) : null}
 
@@ -696,7 +759,7 @@ export function LibraryView({
           >
             {virtualizer.getVirtualItems().map((virtualRow) => {
               if (viewMode === "list") {
-                const game = games[virtualRow.index];
+                const game = displayedGames[virtualRow.index];
                 if (!game) return null;
                 const cover = resolveMediaSrc(game.coverPath);
 
@@ -805,7 +868,7 @@ export function LibraryView({
               }
 
               const startIdx = virtualRow.index * columns;
-              const rowGames = games.slice(startIdx, startIdx + columns);
+              const rowGames = displayedGames.slice(startIdx, startIdx + columns);
               return (
                 <div
                   key={virtualRow.index}
@@ -829,6 +892,7 @@ export function LibraryView({
                       subtitle={formatPlaytime(game.totalPlaytimeSeconds)}
                       releaseYear={game.releaseYear}
                       genres={game.genres}
+                      accountOwner={game.accountOwner}
                       imageUrl={game.coverPath}
                       isFavorite={game.isFavorite}
                       isMissing={game.status === "missing"}
