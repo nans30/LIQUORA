@@ -513,6 +513,8 @@ export interface ImportPlatformGameInput {
 export interface SteamIntegrationConfig {
   steamId: string;
   hasApiKey: boolean;
+  detectedLocalSteamId?: string | null;
+  detectedLocalPersona?: string | null;
 }
 
 export interface SaveSteamIntegrationInput {

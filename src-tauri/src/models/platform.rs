@@ -63,6 +63,10 @@ pub struct ImportPlatformGameInput {
 pub struct SteamIntegrationConfig {
     pub steam_id: String,
     pub has_api_key: bool,
+    #[serde(default)]
+    pub detected_local_steam_id: Option<String>,
+    #[serde(default)]
+    pub detected_local_persona: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

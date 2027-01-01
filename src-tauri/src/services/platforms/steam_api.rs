@@ -10,6 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::platform::{
     SaveSteamIntegrationInput, SteamIntegrationConfig, SteamPlaytimeSyncReport,
 };
+use crate::services::platforms::steam;
 
 const KEY_STEAM_ID: &str = "integration.steamId";
 const KEY_STEAM_API_KEY: &str = "integration.steamApiKey";
@@ -39,25 +40,46 @@ pub fn get_steam_integration_config(conn: &Connection) -> AppResult<SteamIntegra
     let env_key = std::env::var("STEAM_WEB_API_KEY")
         .ok()
         .filter(|s| !s.trim().is_empty());
+    let local_account = steam::detect_local_steam_account();
 
     Ok(SteamIntegrationConfig {
         steam_id,
         has_api_key: stored_key.is_some() || env_key.is_some(),
+        detected_local_steam_id: local_account.as_ref().map(|a| a.steam_id.clone()),
+        detected_local_persona: local_account.map(|a| a.persona_name),
     })
+}
+
+fn normalize_steam_identifier(raw: &str) -> String {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if let Some(rest) = trimmed.strip_prefix("https://steamcommunity.com/profiles/") {
+        return rest.split('/').next().unwrap_or("").trim().to_string();
+    }
+    if let Some(rest) = trimmed.strip_prefix("http://steamcommunity.com/profiles/") {
+        return rest.split('/').next().unwrap_or("").trim().to_string();
+    }
+    if let Some(rest) = trimmed.strip_prefix("https://steamcommunity.com/id/") {
+        return rest.split('/').next().unwrap_or("").trim().to_string();
+    }
+    if let Some(rest) = trimmed.strip_prefix("http://steamcommunity.com/id/") {
+        return rest.split('/').next().unwrap_or("").trim().to_string();
+    }
+    trimmed.to_string()
 }
 
 pub fn save_steam_integration_config(
     conn: &Connection,
     input: &SaveSteamIntegrationInput,
 ) -> AppResult<SteamIntegrationConfig> {
-    let steam_id = input.steam_id.trim();
-    if !steam_id.is_empty() && !steam_id.chars().all(|c| c.is_ascii_digit()) {
+    let steam_id = normalize_steam_identifier(&input.steam_id);
+    if !steam_id.is_empty() && steam_id.contains(char::is_whitespace) {
         return Err(AppError::Validation(
-            "SteamID64 must contain only digits (e.g. 76561198000000000)".to_string(),
+            "Enter a SteamID64, Steam custom profile name, or steamcommunity.com profile URL."
+                .to_string(),
         ));
     }
 
-    write_string_setting(conn, KEY_STEAM_ID, steam_id)?;
+    write_string_setting(conn, KEY_STEAM_ID, &steam_id)?;
 
     if let Some(ref raw_key) = input.api_key {
         let trimmed = raw_key.trim();
@@ -75,7 +97,7 @@ pub fn save_steam_integration_config(
 }
 
 pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamGame>> {
-    let (steam_id, api_key) = db.with_conn(|conn| {
+    let (saved_steam_id, api_key) = db.with_conn(|conn| {
         let sid = read_string_setting(conn, KEY_STEAM_ID)?.unwrap_or_default();
         let key = read_string_setting(conn, KEY_STEAM_API_KEY)?
             .or_else(|| {
@@ -87,12 +109,16 @@ pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamG
         Ok((sid, key))
     })?;
 
-    if steam_id.is_empty() || api_key.is_empty() {
+    let raw_identifier = if !saved_steam_id.is_empty() {
+        saved_steam_id
+    } else if let Some(local) = steam::detect_local_steam_account() {
+        local.steam_id
+    } else {
         return Err(AppError::Validation(
-            "Configure both SteamID64 and Steam Web API key in Settings -> Integrations first."
+            "No local Steam account detected. Sign in to Steam on this PC or enter your SteamID64 / Steam profile URL in Settings -> Integrations."
                 .to_string(),
         ));
-    }
+    };
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
@@ -100,32 +126,134 @@ pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamG
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client init failed: {e}")))?;
 
-    let resp = client
-        .get("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/")
-        .query(&[
-            ("key", api_key.as_str()),
-            ("steamid", steam_id.as_str()),
-            ("include_appinfo", "1"),
-            ("include_played_free_games", "1"),
-            ("format", "json"),
-        ])
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(format!("Steam Web API request failed: {e}")))?;
+    let steam_id64 = if raw_identifier.chars().all(|c| c.is_ascii_digit()) {
+        raw_identifier
+    } else {
+        resolve_vanity_to_steam_id64(&client, &raw_identifier).await?
+    };
+
+    // Path 1: Official Steam Web API when API key is configured
+    if !api_key.is_empty() {
+        let resp = client
+            .get("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/")
+            .query(&[
+                ("key", api_key.as_str()),
+                ("steamid", steam_id64.as_str()),
+                ("include_appinfo", "1"),
+                ("include_played_free_games", "1"),
+                ("format", "json"),
+            ])
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(format!("Steam Web API request failed: {e}")))?;
+
+        if resp.status().is_success() {
+            let envelope: OwnedGamesEnvelope = resp
+                .json()
+                .await
+                .map_err(|e| AppError::Internal(format!("Failed to parse Steam response: {e}")))?;
+            if let Some(games) = envelope.response.games {
+                return Ok(games);
+            }
+        }
+    }
+
+    // Path 2: Zero-API-Key public Steam Community Library XML fallback
+    let xml_url = format!("https://steamcommunity.com/profiles/{steam_id64}/games/?tab=all&xml=1");
+    let resp =
+        client.get(&xml_url).send().await.map_err(|e| {
+            AppError::Internal(format!("Steam Community library request failed: {e}"))
+        })?;
 
     if !resp.status().is_success() {
         return Err(AppError::Internal(format!(
-            "Steam Web API returned HTTP {}",
+            "Steam Community returned HTTP {}",
             resp.status()
         )));
     }
 
-    let envelope: OwnedGamesEnvelope = resp
-        .json()
+    let xml = resp
+        .text()
         .await
-        .map_err(|e| AppError::Internal(format!("Failed to parse Steam response: {e}")))?;
+        .map_err(|e| AppError::Internal(format!("Failed to read Steam Community XML: {e}")))?;
 
-    Ok(envelope.response.games.unwrap_or_default())
+    let games = parse_steam_public_profile_games_xml(&xml);
+    if games.is_empty() {
+        return Err(AppError::Validation(format!(
+            "Steam account {steam_id64} returned 0 games. Make sure Steam Privacy -> Game Details is set to Public (no API key required), or add a Steam Web API Key in Settings -> Integrations."
+        )));
+    }
+
+    Ok(games)
+}
+
+async fn resolve_vanity_to_steam_id64(client: &reqwest::Client, vanity: &str) -> AppResult<String> {
+    let url = format!("https://steamcommunity.com/id/{vanity}/?xml=1");
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(format!("Steam profile lookup failed: {e}")))?;
+    let xml = resp
+        .text()
+        .await
+        .map_err(|e| AppError::Internal(format!("Steam profile XML read failed: {e}")))?;
+
+    extract_xml_tag(&xml, "steamID64")
+        .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
+        .ok_or_else(|| {
+            AppError::Validation(format!(
+                "Could not resolve Steam profile '{vanity}'. Enter your 17-digit SteamID64 directly."
+            ))
+        })
+}
+
+pub fn parse_steam_public_profile_games_xml(xml: &str) -> Vec<OwnedSteamGame> {
+    let mut games = Vec::new();
+    let mut rest = xml;
+
+    while let Some(start) = rest.find("<game>") {
+        let after_start = &rest[start + 6..];
+        let Some(end) = after_start.find("</game>") else {
+            break;
+        };
+        let block = &after_start[..end];
+        rest = &after_start[end + 7..];
+
+        let Some(appid_str) = extract_xml_tag(block, "appID") else {
+            continue;
+        };
+        let Ok(appid) = appid_str.trim().parse::<u64>() else {
+            continue;
+        };
+        let name = extract_xml_tag(block, "name").filter(|s| !s.is_empty());
+        let hours = extract_xml_tag(block, "hoursOnRecord")
+            .and_then(|s| s.replace(',', "").trim().parse::<f64>().ok())
+            .unwrap_or(0.0);
+        let playtime_forever = (hours * 60.0).round().max(0.0) as i64;
+
+        games.push(OwnedSteamGame {
+            appid,
+            name,
+            playtime_forever,
+        });
+    }
+
+    games
+}
+
+fn extract_xml_tag(xml: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)?;
+    let raw = xml[start..start + end].trim();
+    let stripped = raw
+        .strip_prefix("<![CDATA[")
+        .and_then(|s| s.strip_suffix("]]>"))
+        .unwrap_or(raw)
+        .trim();
+    Some(stripped.to_string())
 }
 
 pub async fn sync_official_steam_playtime(db: &Database) -> AppResult<SteamPlaytimeSyncReport> {
@@ -297,5 +425,31 @@ mod tests {
             .expect("get");
         assert_eq!(after.local_playtime_seconds, 900);
         assert_eq!(after.platform_playtime_seconds, 7200);
+    }
+
+    #[test]
+    fn parses_steam_public_profile_games_xml() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+        <gamesList>
+          <games>
+            <game>
+              <appID>367520</appID>
+              <name><![CDATA[Hollow Knight]]></name>
+              <hoursOnRecord>42.5</hoursOnRecord>
+            </game>
+            <game>
+              <appID>1245620</appID>
+              <name><![CDATA[ELDEN RING]]></name>
+              <hoursOnRecord>1,200.0</hoursOnRecord>
+            </game>
+          </games>
+        </gamesList>"#;
+        let parsed = parse_steam_public_profile_games_xml(xml);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].appid, 367520);
+        assert_eq!(parsed[0].name.as_deref(), Some("Hollow Knight"));
+        assert_eq!(parsed[0].playtime_forever, 2550);
+        assert_eq!(parsed[1].appid, 1245620);
+        assert_eq!(parsed[1].playtime_forever, 72000);
     }
 }

@@ -119,12 +119,41 @@ export function IntegrationsPanel({
       <div className="pt-3 border-t border-white/[0.07] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-[#F5F5F5]">
-            Optional Steam Web API (Official Playtime Import)
+            Steam Account & Owned Library Access
           </p>
-          <StatusBadge tone={config.hasApiKey ? "cyan" : "neutral"}>
-            {config.hasApiKey ? "API Key Stored Locally" : "Offline Only"}
+          <StatusBadge
+            tone={config.hasApiKey || config.detectedLocalSteamId || config.steamId ? "cyan" : "neutral"}
+          >
+            {config.hasApiKey
+              ? "API Key Stored Locally"
+              : config.detectedLocalSteamId || config.steamId
+                ? "Zero-Key Public Sync Ready"
+                : "Offline Only"}
           </StatusBadge>
         </div>
+
+        {config.detectedLocalSteamId ? (
+          <div className="rounded-[6px] bg-[#121216] border border-[#00E5FF]/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs">
+              <span className="text-[#92929D]">Auto-detected Steam on this PC: </span>
+              <span className="font-semibold text-[#F5F5F5]">
+                {config.detectedLocalPersona ?? "Steam User"}
+              </span>
+              <span className="font-mono text-[11px] text-[#00E5FF] ml-2">
+                ({config.detectedLocalSteamId})
+              </span>
+            </div>
+            {!steamId ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setSteamId(config.detectedLocalSteamId ?? "")}
+              >
+                Use Detected Account
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-xs text-[#FCA5A5]">
@@ -136,8 +165,10 @@ export function IntegrationsPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <TextInput
               id="steam-id64"
-              label="SteamID64"
-              placeholder="76561198000000000"
+              label="SteamID64, Custom Name, or Profile URL"
+              placeholder={
+                config.detectedLocalSteamId ?? "76561198000000000 or steamcommunity.com/id/..."
+              }
               value={steamId}
               onChange={(e) => setSteamId(e.target.value)}
             />
@@ -146,7 +177,9 @@ export function IntegrationsPanel({
               label="Steam Web API Key (optional)"
               type="password"
               placeholder={
-                config.hasApiKey ? "Stored locally (leave blank to keep)" : "Paste personal key"
+                config.hasApiKey
+                  ? "Stored locally (leave blank to keep)"
+                  : "Optional (public Steam libraries work without a key)"
               }
               value={apiKeyInput}
               onChange={(e) => setApiKeyInput(e.target.value)}
@@ -156,7 +189,7 @@ export function IntegrationsPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button type="submit" size="sm" variant="secondary" loading={saving}>
-                Save Credentials Locally
+                Save Steam Account
               </Button>
               {config.hasApiKey ? (
                 <Button size="sm" variant="ghost" onClick={() => void handleClearKey()}>
@@ -169,7 +202,7 @@ export function IntegrationsPanel({
               size="sm"
               variant="primary"
               loading={syncing}
-              disabled={!config.hasApiKey || !config.steamId}
+              disabled={!config.steamId && !config.detectedLocalSteamId}
               leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
               onClick={() => void handleSyncSteamPlaytime()}
             >

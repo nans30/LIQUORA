@@ -216,6 +216,89 @@ fn unescape_vdf_string(raw: &str) -> String {
     raw.replace("\\\\", "\\").replace("\\\"", "\"")
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalSteamAccount {
+    pub steam_id: String,
+    pub persona_name: String,
+    pub most_recent: bool,
+}
+
+pub fn detect_local_steam_account() -> Option<LocalSteamAccount> {
+    let steam_root = locate_steam_root()?;
+    let loginusers_path = steam_root.join("config").join("loginusers.vdf");
+    let raw = fs::read_to_string(loginusers_path).ok()?;
+    parse_loginusers_vdf(&raw)
+}
+
+pub fn parse_loginusers_vdf(content: &str) -> Option<LocalSteamAccount> {
+    let mut accounts: Vec<LocalSteamAccount> = Vec::new();
+    let mut current_id: Option<String> = None;
+    let mut current_persona = String::new();
+    let mut current_account_name = String::new();
+    let mut current_most_recent = false;
+    let mut depth: i32 = 0;
+
+    for raw_line in content.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        if line == "{" {
+            depth += 1;
+            continue;
+        }
+        if line == "}" {
+            if depth == 2 {
+                if let Some(id) = current_id.take() {
+                    let display = if !current_persona.is_empty() {
+                        current_persona.clone()
+                    } else if !current_account_name.is_empty() {
+                        current_account_name.clone()
+                    } else {
+                        id.clone()
+                    };
+                    accounts.push(LocalSteamAccount {
+                        steam_id: id,
+                        persona_name: display,
+                        most_recent: current_most_recent,
+                    });
+                }
+                current_persona.clear();
+                current_account_name.clear();
+                current_most_recent = false;
+            }
+            depth = (depth - 1).max(0);
+            continue;
+        }
+
+        let tokens = extract_quoted_tokens(line);
+        if depth == 1 && tokens.len() == 1 {
+            let candidate = tokens[0].trim();
+            if candidate.len() >= 16 && candidate.chars().all(|c| c.is_ascii_digit()) {
+                current_id = Some(candidate.to_string());
+                current_persona.clear();
+                current_account_name.clear();
+                current_most_recent = false;
+            }
+        } else if depth == 2 && tokens.len() >= 2 && current_id.is_some() {
+            let key = tokens[0].to_lowercase();
+            let val = unescape_vdf_string(&tokens[1]);
+            match key.as_str() {
+                "personaname" => current_persona = val,
+                "accountname" => current_account_name = val,
+                "mostrecent" => current_most_recent = val == "1",
+                _ => {}
+            }
+        }
+    }
+
+    accounts
+        .iter()
+        .find(|a| a.most_recent)
+        .cloned()
+        .or_else(|| accounts.into_iter().next())
+}
+
 fn locate_steam_root() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
@@ -270,6 +353,31 @@ fn locate_steam_root() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_loginusers_vdf_and_picks_most_recent_steam_account() {
+        let vdf = r#"
+        "users"
+        {
+            "76561198000000001"
+            {
+                "AccountName" "alt_acc"
+                "PersonaName" "AltPlayer"
+                "MostRecent" "0"
+            }
+            "76561198012345678"
+            {
+                "AccountName" "nans30"
+                "PersonaName" "Nans"
+                "MostRecent" "1"
+            }
+        }
+        "#;
+        let acc = parse_loginusers_vdf(vdf).expect("parse loginusers");
+        assert_eq!(acc.steam_id, "76561198012345678");
+        assert_eq!(acc.persona_name, "Nans");
+        assert!(acc.most_recent);
+    }
 
     #[test]
     fn parses_vdf_library_folders_and_acf_manifest() {
