@@ -39,6 +39,7 @@ export type NavSection =
   | "home"
   | "library"
   | "game-details"
+  | "achievements"
   | "playtime"
   | "downloads"
   | "profile"
@@ -66,6 +67,7 @@ export interface AppSettings {
   reducedMotion: boolean;
   notificationPosition: NotificationPosition;
   achievementSound: boolean;
+  inkMemoryEnabled: boolean;
   autoStartWindows: boolean;
   backgroundTracking: boolean;
   portableMode: boolean;
@@ -568,6 +570,135 @@ export interface ApplyManualMatchInput {
 export interface EnqueueBatchResult {
   queuedCount: number;
   skippedCount: number;
+}
+
+export type AchievementSource = "official_steam" | "local_plugin" | "custom";
+
+export interface AchievementRecord {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  gamePlatform: GamePlatform;
+  externalKey: string;
+  source: AchievementSource;
+  name: string;
+  description: string;
+  iconUnlockedPath: string | null;
+  iconLockedPath: string | null;
+  globalUnlockPercent: number | null;
+  rarityTier: RarityTier;
+  xpValue: number;
+  isHidden: boolean;
+  maxProgress: number;
+  currentProgress: number;
+  unlocked: boolean;
+  unlockedAt: string | null;
+  screenshotPath: string | null;
+  isShowcased: boolean;
+}
+
+export interface GameAchievementSummary {
+  gameId: string;
+  gameTitle: string;
+  platform: GamePlatform;
+  unlockedCount: number;
+  totalCount: number;
+  completionPercent: number;
+  isPerfectGame: boolean;
+  hasInkoTrophy: boolean;
+  earnedXp: number;
+}
+
+export interface AchievementOverview {
+  totalAchievements: number;
+  unlockedAchievements: number;
+  completionPercent: number;
+  totalXp: number;
+  profileLevel: number;
+  perfectGamesCount: number;
+  rareUnlockedCount: number;
+  officialUnlockedCount: number;
+  localUnlockedCount: number;
+  perfectGames: GameAchievementSummary[];
+  showcased: AchievementRecord[];
+  recentUnlocks: AchievementRecord[];
+}
+
+export interface AchievementQueryInput {
+  search?: string;
+  gameId?: string;
+  source?: string;
+  rarity?: string;
+  status?: string;
+  limit?: number;
+}
+
+export interface CreateLocalAchievementInput {
+  gameId: string;
+  externalKey?: string | null;
+  name: string;
+  description?: string | null;
+  isHidden?: boolean;
+  maxProgress?: number;
+  unlockNow?: boolean;
+}
+
+export interface UpdateAchievementProgressInput {
+  achievementId: string;
+  currentProgress: number;
+  unlock?: boolean;
+}
+
+export interface AchievementUnlockedEvent {
+  achievementId: string;
+  gameId: string;
+  gameTitle: string;
+  name: string;
+  description: string;
+  source: AchievementSource;
+  rarityTier: RarityTier;
+  xpValue: number;
+  unlockedAt: string;
+  screenshotPath: string | null;
+  isInkoPerfect: boolean;
+}
+
+export interface SteamAchievementSyncReport {
+  gameId: string;
+  schemaCount: number;
+  percentagesUpdated: number;
+  newlyUnlocked: number;
+  inkoAwarded: boolean;
+  usedCache: boolean;
+  unlockedEvents: AchievementUnlockedEvent[];
+}
+
+export interface LocalPluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  entryPath: string;
+  enabled: boolean;
+  rulesCount: number;
+  targetFile: string;
+  gameMatchLabel: string;
+}
+
+export interface LocalPluginScanReport {
+  pluginsEvaluated: number;
+  achievementsRegistered: number;
+  newlyUnlocked: number;
+  progressUpdated: number;
+  inkoAwarded: number;
+  unlockedEvents: AchievementUnlockedEvent[];
+}
+
+export interface AchievementImportReport {
+  importedDefinitions: number;
+  importedUnlocks: number;
+  skippedDuplicates: number;
+  unmatchedGames: number;
 }
 
 export interface AppErrorPayload {

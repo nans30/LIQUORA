@@ -2,19 +2,26 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import type {
+  AchievementImportReport,
+  AchievementOverview,
+  AchievementQueryInput,
+  AchievementRecord,
+  AchievementUnlockedEvent,
   ActiveSessionSnapshot,
   AppBootstrap,
   ApplyManualMatchInput,
   AppSettings,
   CollectionSummary,
   CreateEmulatorProfileInput,
+  CreateLocalAchievementInput,
   DetectedGameCandidate,
   DownloadJobRecord,
   DownloadsOverview,
   EmulatorProfile,
   EnqueueBatchResult,
+  GameAchievementSummary,
   GameCardItem,
   GameDetail,
   GameMediaItem,
@@ -28,6 +35,8 @@ import type {
   LibraryFilterOptions,
   LibraryQueryInput,
   LibrarySummary,
+  LocalPluginInfo,
+  LocalPluginScanReport,
   MetadataProvidersConfig,
   MetadataSearchCandidate,
   NewGameInput,
@@ -40,9 +49,11 @@ import type {
   SaveMetadataProvidersInput,
   SaveSteamIntegrationInput,
   ScanDirectory,
+  SteamAchievementSyncReport,
   SteamIntegrationConfig,
   SteamPlaytimeSyncReport,
   SystemHealth,
+  UpdateAchievementProgressInput,
   UpdateEmulatorProfileInput,
   UpdateGameInput,
   UpdateProfileInput,
@@ -62,6 +73,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   reducedMotion: false,
   notificationPosition: "bottom-right",
   achievementSound: true,
+  inkMemoryEnabled: true,
   autoStartWindows: false,
   backgroundTracking: true,
   portableMode: false,
@@ -118,6 +130,25 @@ export async function pickDirectory(): Promise<string | null> {
   const result = await openDialog({
     multiple: false,
     directory: true,
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function pickJsonFile(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const result = await openDialog({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "JSON File", extensions: ["json"] }],
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function saveJsonFile(defaultPath: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const result = await saveDialog({
+    defaultPath,
+    filters: [{ name: "JSON File", extensions: ["json"] }],
   });
   return typeof result === "string" ? result : null;
 }
@@ -998,6 +1029,141 @@ export async function subscribeDownloadsUpdated(
   if (!isTauriRuntime()) return () => {};
   return listen("liquora://downloads-updated", () => {
     handler();
+  });
+}
+
+export async function getAchievementOverview(): Promise<AchievementOverview> {
+  if (!isTauriRuntime()) {
+    return {
+      totalAchievements: 0,
+      unlockedAchievements: 0,
+      completionPercent: 0,
+      totalXp: 0,
+      profileLevel: 1,
+      perfectGamesCount: 0,
+      rareUnlockedCount: 0,
+      officialUnlockedCount: 0,
+      localUnlockedCount: 0,
+      perfectGames: [],
+      showcased: [],
+      recentUnlocks: [],
+    };
+  }
+  return invoke<AchievementOverview>("get_achievement_overview");
+}
+
+export async function listAchievements(
+  query?: AchievementQueryInput,
+): Promise<AchievementRecord[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AchievementRecord[]>("list_achievements", { query: query ?? {} });
+}
+
+export async function getGameAchievementSummary(
+  gameId: string,
+): Promise<GameAchievementSummary> {
+  if (!isTauriRuntime()) {
+    return {
+      gameId,
+      gameTitle: "",
+      platform: "local",
+      unlockedCount: 0,
+      totalCount: 0,
+      completionPercent: 0,
+      isPerfectGame: false,
+      hasInkoTrophy: false,
+      earnedXp: 0,
+    };
+  }
+  return invoke<GameAchievementSummary>("get_game_achievement_summary", { gameId });
+}
+
+export async function createLocalAchievement(
+  input: CreateLocalAchievementInput,
+): Promise<AchievementRecord> {
+  return invoke<AchievementRecord>("create_local_achievement", { input });
+}
+
+export async function updateAchievementProgress(
+  input: UpdateAchievementProgressInput,
+): Promise<AchievementRecord> {
+  return invoke<AchievementRecord>("update_achievement_progress", { input });
+}
+
+export async function deleteLocalAchievement(achievementId: string): Promise<void> {
+  await invoke<void>("delete_local_achievement", { achievementId });
+}
+
+export async function toggleAchievementShowcase(achievementId: string): Promise<boolean> {
+  return invoke<boolean>("toggle_achievement_showcase", { achievementId });
+}
+
+export async function syncSteamAchievements(
+  gameId: string,
+  forceRefresh = false,
+): Promise<SteamAchievementSyncReport> {
+  return invoke<SteamAchievementSyncReport>("sync_steam_achievements", {
+    gameId,
+    forceRefresh,
+  });
+}
+
+export async function listLocalAchievementPlugins(): Promise<LocalPluginInfo[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<LocalPluginInfo[]>("list_local_achievement_plugins");
+}
+
+export async function installLocalAchievementPlugin(
+  manifestJson: string,
+): Promise<LocalPluginInfo> {
+  return invoke<LocalPluginInfo>("install_local_achievement_plugin", { manifestJson });
+}
+
+export async function toggleLocalAchievementPlugin(
+  pluginId: string,
+  enabled: boolean,
+): Promise<boolean> {
+  return invoke<boolean>("toggle_local_achievement_plugin", { pluginId, enabled });
+}
+
+export async function deleteLocalAchievementPlugin(pluginId: string): Promise<void> {
+  await invoke<void>("delete_local_achievement_plugin", { pluginId });
+}
+
+export async function scanLocalAchievements(
+  gameId?: string,
+): Promise<LocalPluginScanReport> {
+  if (!isTauriRuntime()) {
+    return {
+      pluginsEvaluated: 0,
+      achievementsRegistered: 0,
+      newlyUnlocked: 0,
+      progressUpdated: 0,
+      inkoAwarded: 0,
+      unlockedEvents: [],
+    };
+  }
+  return invoke<LocalPluginScanReport>("scan_local_achievements", {
+    gameId: gameId ?? null,
+  });
+}
+
+export async function exportAchievementsToFile(filePath: string): Promise<number> {
+  return invoke<number>("export_achievements_to_file", { filePath });
+}
+
+export async function importAchievementsFromFile(
+  filePath: string,
+): Promise<AchievementImportReport> {
+  return invoke<AchievementImportReport>("import_achievements_from_file", { filePath });
+}
+
+export async function subscribeAchievementUnlocked(
+  handler: (payload: AchievementUnlockedEvent) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<AchievementUnlockedEvent>("liquora://achievement-unlocked", (ev) => {
+    handler(ev.payload);
   });
 }
 
