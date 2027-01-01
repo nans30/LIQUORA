@@ -7,6 +7,7 @@ import {
   InkoEyeMark,
   LibraryIcon,
   PassportIcon,
+  PlayIcon,
   PlusIcon,
   PulseIcon,
   SettingsIcon,
@@ -17,7 +18,13 @@ import {
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
 import { resolveMediaSrc } from "@/lib/ipc";
-import type { CollectionSummary, NavSection, UserProfile } from "@/types/ipc";
+import type {
+  CollectionSummary,
+  DownloadJobRecord,
+  GameCardItem,
+  NavSection,
+  UserProfile,
+} from "@/types/ipc";
 
 interface SidebarProps {
   dict: Dictionary;
@@ -26,10 +33,14 @@ interface SidebarProps {
   collapsed: boolean;
   profile: UserProfile;
   collections: CollectionSummary[];
+  fastLaunchGames?: GameCardItem[];
+  activeDownloadJob?: DownloadJobRecord | null;
   activeDownloadsCount?: number;
   onSelectSection: (section: NavSection) => void;
   onSelectCollection: (collectionId: string) => void;
   onCreateCollection: () => void;
+  onQuickLaunch?: (game: GameCardItem) => void;
+  onOpenGame?: (id: string) => void;
   onToggleCollapse: () => void;
 }
 
@@ -47,10 +58,14 @@ export function Sidebar({
   collapsed,
   profile,
   collections,
+  fastLaunchGames = [],
+  activeDownloadJob = null,
   activeDownloadsCount = 0,
   onSelectSection,
   onSelectCollection,
   onCreateCollection,
+  onQuickLaunch,
+  onOpenGame,
   onToggleCollapse,
 }: SidebarProps) {
   const mainItems: NavItemDef[] = [
@@ -171,6 +186,55 @@ export function Sidebar({
 
         <nav className="space-y-1">{mainItems.map(renderNavButton)}</nav>
 
+        {!collapsed && fastLaunchGames.length > 0 ? (
+          <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+            <p className="px-2 font-mono text-[10px] uppercase tracking-wider text-[#92929D]">
+              Fast Launch
+            </p>
+            <div className="space-y-1">
+              {fastLaunchGames.slice(0, 4).map((game) => {
+                const thumb = resolveMediaSrc(game.coverPath ?? game.bannerPath);
+                return (
+                  <div
+                    key={game.id}
+                    className="group flex items-center gap-2 rounded-[6px] px-1.5 py-1 hover:bg-white/[0.05] transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => (onQuickLaunch ? onQuickLaunch(game) : onOpenGame?.(game.id))}
+                      title={`Play ${game.title}`}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                    >
+                      <span className="relative h-8 w-8 shrink-0 rounded-[5px] overflow-hidden bg-[#1A1A20] border border-white/10 flex items-center justify-center">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={game.title}
+                            width={32}
+                            height={32}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="font-display text-xs font-bold text-white/35">
+                            {game.title.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="absolute inset-0 bg-[#0A0A0C]/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[#00E5FF]">
+                          <PlayIcon className="w-3 h-3" />
+                        </span>
+                      </span>
+                      <span className="text-xs font-medium text-[#F5F5F5]/90 group-hover:text-[#F5F5F5] truncate">
+                        {game.title}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {!collapsed ? (
           <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
             <div className="px-2 flex items-center justify-between">
@@ -235,7 +299,33 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="p-3 border-t border-white/[0.07]">
+      <div className="p-3 border-t border-white/[0.07] space-y-2.5">
+        {!collapsed && activeDownloadJob ? (
+          <button
+            type="button"
+            onClick={() => onSelectSection("downloads")}
+            className="w-full rounded-[6px] p-2.5 bg-[#1A1A20]/90 hover:bg-[#1A1A20] border border-[#00E5FF]/25 text-left space-y-1.5 transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#F5F5F5] truncate">
+                {activeDownloadJob.gameTitle ?? activeDownloadJob.jobType}
+              </span>
+              <span className="font-mono text-[10px] text-[#00E5FF] tabular-nums shrink-0">
+                {Math.round(activeDownloadJob.progress)}%
+              </span>
+            </div>
+            <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden">
+              <div
+                style={{ width: `${Math.max(8, Math.min(100, activeDownloadJob.progress))}%` }}
+                className="h-full rounded-full bg-[#00E5FF] transition-all duration-200"
+              />
+            </div>
+            <p className="font-mono text-[10px] text-[#92929D] truncate">
+              {activeDownloadJob.status === "running" ? "Downloading metadata..." : activeDownloadJob.status}
+            </p>
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={() => onSelectSection("profile")}

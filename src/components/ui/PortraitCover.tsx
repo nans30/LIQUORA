@@ -7,6 +7,8 @@ interface PortraitCoverProps {
   title: string;
   platformLabel: string;
   subtitle?: string;
+  releaseYear?: number | null;
+  genres?: string[];
   imageUrl?: string | null;
   isFavorite?: boolean;
   isMissing?: boolean;
@@ -20,6 +22,8 @@ export function PortraitCover({
   title,
   platformLabel,
   subtitle,
+  releaseYear,
+  genres = [],
   imageUrl,
   isFavorite = false,
   isMissing = false,
@@ -35,17 +39,20 @@ export function PortraitCover({
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
 
+  const visibleGenres = genres.slice(0, 2);
+  const hasMoreGenres = genres.length > 2;
+
   return (
     <div
       onMouseEnter={onHover}
       onContextMenu={onContextMenu}
-      className="group relative w-full rounded-[6px] overflow-hidden bg-[#1A1A20] border border-white/[0.08] hover:border-[#00E5FF]/55 transition-all duration-150 hover:-translate-y-0.5 focus-within:border-[#00E5FF]"
+      className="group relative w-full rounded-[6px] overflow-hidden bg-[#0E0E12] border border-white/[0.08] hover:border-[#00E5FF]/60 transition-all duration-150 hover:-translate-y-0.5 focus-within:border-[#00E5FF] flex flex-col"
     >
       <button
         type="button"
         onClick={onActivate}
         aria-label={title}
-        className="block w-full text-left"
+        className="block w-full text-left flex-1 flex flex-col"
       >
         <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#121216]">
           {resolvedImage ? (
@@ -65,39 +72,59 @@ export function PortraitCover({
               <div className="font-display text-5xl font-extrabold tracking-tight text-white/15 select-none">
                 {monogram}
               </div>
-              <div className="space-y-0.5">
-                <p className="font-display text-xl font-bold uppercase tracking-wide text-[#F5F5F5] leading-tight line-clamp-2">
-                  {title}
-                </p>
-                {subtitle ? (
-                  <p className="text-[11px] font-mono text-[#92929D] truncate">{subtitle}</p>
-                ) : null}
-              </div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#92929D]">
+                {platformLabel}
+              </span>
             </div>
           )}
-
-          {resolvedImage ? (
-            <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#0A0A0C]/95 via-[#0A0A0C]/65 to-transparent">
-              <p className="font-display text-lg font-bold uppercase tracking-wide text-[#F5F5F5] leading-tight line-clamp-2">
-                {title}
-              </p>
-              <div className="mt-1 flex items-center justify-between gap-2 text-[11px] font-mono text-[#92929D]">
-                <span className="truncate">{platformLabel}</span>
-                {subtitle ? <span className="shrink-0 tabular-nums">{subtitle}</span> : null}
-              </div>
-            </div>
-          ) : null}
 
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
             {isMissing ? <StatusBadge tone="danger">Missing</StatusBadge> : null}
             {isFavorite ? (
               <span
                 aria-label="Favorite"
-                className="h-6 w-6 rounded-[4px] bg-[#0A0A0C]/80 border border-[#00E5FF]/45 text-[#00E5FF] flex items-center justify-center"
+                className="h-6 w-6 rounded-[4px] bg-[#0A0A0C]/85 border border-[#00E5FF]/50 text-[#00E5FF] flex items-center justify-center"
               >
                 <StarIcon filled className="w-3.5 h-3.5" />
               </span>
             ) : null}
+          </div>
+        </div>
+
+        {/* Crisp Editorial Gallery Footer (inspired by dark obsidian game archive reference) */}
+        <div className="p-3 bg-[#0E0E12] border-t border-white/[0.06] space-y-2 flex-1 flex flex-col justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-[#F5F5F5] leading-snug truncate">
+              {title}
+            </p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#92929D] truncate tabular-nums">
+              {releaseYear ? `${releaseYear} · ` : ""}
+              {subtitle || platformLabel}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {visibleGenres.length > 0 ? (
+              <>
+                {visibleGenres.map((genre) => (
+                  <span
+                    key={genre}
+                    className="px-1.5 py-0.5 rounded-[3px] border border-white/15 font-mono text-[9px] uppercase tracking-wider text-[#D4D4DC] truncate max-w-[90px]"
+                  >
+                    {genre}
+                  </span>
+                ))}
+                {hasMoreGenres ? (
+                  <span className="px-1.5 py-0.5 rounded-[3px] border border-white/15 font-mono text-[9px] text-[#92929D]">
+                    ...
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              <span className="px-1.5 py-0.5 rounded-[3px] border border-white/12 font-mono text-[9px] uppercase tracking-wider text-[#92929D]">
+                {platformLabel}
+              </span>
+            )}
           </div>
         </div>
       </button>
@@ -111,7 +138,7 @@ export function PortraitCover({
             e.stopPropagation();
             onQuickPlay();
           }}
-          className="absolute right-2.5 bottom-2.5 h-8 w-8 rounded-[4px] bg-[#00E5FF] text-[#0A0A0C] flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[#33ECFF] transition-opacity duration-150 shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+          className="absolute right-2.5 bottom-[98px] h-8 w-8 rounded-[4px] bg-[#00E5FF] text-[#0A0A0C] flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[#33ECFF] transition-opacity duration-150 shadow-[0_6px_18px_rgba(0,0,0,0.65)]"
         >
           <PlayIcon className="w-3.5 h-3.5" />
         </button>

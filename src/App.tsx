@@ -693,10 +693,20 @@ export function App() {
             collapsed={bootstrap.settings.sidebarCollapsed}
             profile={bootstrap.profile}
             collections={collections}
+            fastLaunchGames={
+              homeFeed?.continuePlaying.length
+                ? homeFeed.continuePlaying
+                : homeFeed?.favoriteGames.length
+                  ? homeFeed.favoriteGames
+                  : games.slice(0, 4)
+            }
+            activeDownloadJob={downloadsOverview.activeJobs[0] ?? null}
             activeDownloadsCount={downloadsOverview.activeJobs.length}
             onSelectSection={handleSelectSection}
             onSelectCollection={handleSelectCollection}
             onCreateCollection={() => setCreateCollectionOpen(true)}
+            onQuickLaunch={(g) => void handleLaunchGame(g)}
+            onOpenGame={handleOpenGame}
             onToggleCollapse={() =>
               void setSetting("sidebarCollapsed", !bootstrap.settings.sidebarCollapsed)
             }
@@ -732,6 +742,8 @@ export function App() {
                     <HomeView
                       dict={dict}
                       health={bootstrap.health}
+                      profile={bootstrap.profile}
+                      activeDownloadsCount={downloadsOverview.activeJobs.length}
                       feed={homeFeed}
                       loading={homeLoading}
                       error={homeError}
@@ -741,9 +753,25 @@ export function App() {
                         void loadHome();
                       }}
                       onNavigate={handleSelectSection}
+                      onSearchLibrary={(q) => {
+                        void setQuery({ search: q, favoritesOnly: false, hiddenOnly: false });
+                        setActiveSection("library");
+                      }}
+                      onOpenFavorites={() => {
+                        void setQuery({ favoritesOnly: true, hiddenOnly: false, collectionId: null });
+                        setActiveSection("library");
+                      }}
                       onOpenAddGame={() => setAddGameOpen(true)}
                       onOpenGame={handleOpenGame}
                       onQuickLaunch={(g) => void handleLaunchGame(g)}
+                      onToggleFavorite={(g) => {
+                        void toggleFavorite(g.id).then((fav) =>
+                          pushToast({
+                            kind: "info",
+                            title: fav ? `Favorited ${g.title}` : `Removed ${g.title} from favorites`,
+                          }),
+                        );
+                      }}
                       onHoverGame={(g) =>
                         setAmbientBackdrop(g.bannerPath ?? g.coverPath ?? null)
                       }

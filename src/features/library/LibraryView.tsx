@@ -98,6 +98,7 @@ export function LibraryView({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(1040);
   const [searchDraft, setSearchDraft] = useState(query.search ?? "");
+  const [facetRailOpen, setFacetRailOpen] = useState(true);
   const [contextMenu, setContextMenu] = useState<{
     open: boolean;
     x: number;
@@ -131,20 +132,37 @@ export function LibraryView({
   }, []);
 
   const columns = useMemo(() => {
-    if (containerWidth >= 1320) return 6;
-    if (containerWidth >= 1060) return 5;
-    if (containerWidth >= 820) return 4;
-    if (containerWidth >= 560) return 3;
+    if (containerWidth >= 1220) return 5;
+    if (containerWidth >= 940) return 4;
+    if (containerWidth >= 680) return 3;
     return 2;
   }, [containerWidth]);
 
   const rowCount = viewMode === "grid" ? Math.ceil(games.length / columns) : games.length;
   const estimatedRowHeight = useMemo(() => {
-    if (viewMode === "list") return 68;
+    if (viewMode === "list") return 76;
     const gap = 16;
     const cardWidth = Math.max(150, (containerWidth - gap * (columns - 1)) / columns);
-    return Math.round(cardWidth * 1.5) + gap;
+    return Math.round(cardWidth * 1.5) + 96 + gap;
   }, [viewMode, containerWidth, columns]);
+
+  const genreCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of games) {
+      for (const genre of g.genres) {
+        map.set(genre, (map.get(genre) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [games]);
+
+  const platformCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of games) {
+      map.set(g.platform, (map.get(g.platform) ?? 0) + 1);
+    }
+    return map;
+  }, [games]);
 
   const virtualizer = useVirtualizer({
     count: rowCount,
@@ -320,6 +338,21 @@ export function LibraryView({
           </div>
 
           <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
+            <button
+              type="button"
+              aria-pressed={facetRailOpen}
+              onClick={() => setFacetRailOpen((v) => !v)}
+              className={`h-8 px-2.5 rounded-[4px] font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                facetRailOpen
+                  ? "bg-[#1A1A20] text-[#00E5FF]"
+                  : "text-[#92929D] hover:text-[#F5F5F5]"
+              }`}
+            >
+              Filters
+            </button>
+          </div>
+
+          <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
             <FilterTab
               active={!query.favoritesOnly && !query.hiddenOnly}
               label={dict.library.allGames}
@@ -335,6 +368,21 @@ export function LibraryView({
               label={dict.library.hidden}
               onClick={() => onChangeQuery({ favoritesOnly: false, hiddenOnly: true })}
             />
+          </div>
+
+          <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
+            <button
+              type="button"
+              aria-pressed={facetRailOpen}
+              onClick={() => setFacetRailOpen((v) => !v)}
+              className={`h-8 px-2.5 rounded-[4px] font-mono text-[11px] uppercase tracking-wider transition-colors ${
+                facetRailOpen
+                  ? "bg-[#1A1A20] text-[#00E5FF]"
+                  : "text-[#92929D] hover:text-[#F5F5F5]"
+              }`}
+            >
+              Filters
+            </button>
           </div>
 
           <div className="flex items-center rounded-[6px] bg-[#0A0A0C] border border-white/10 p-0.5">
@@ -463,6 +511,135 @@ export function LibraryView({
         </div>
       </div>
 
+      <div className="flex flex-1 min-h-0 gap-5">
+        {facetRailOpen ? (
+          <aside
+            aria-label="Library facet filters"
+            className="hidden lg:flex w-52 shrink-0 flex-col gap-5 pr-4 border-r border-white/[0.08] overflow-y-auto"
+          >
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
+                Sort By
+              </p>
+              <select
+                aria-label="Sort games in facet sidebar"
+                value={query.sortBy ?? "title"}
+                onChange={(e) => {
+                  const field = e.target.value as LibrarySortField;
+                  const defaultDir = field === "title" ? "asc" : "desc";
+                  onChangeQuery({ sortBy: field, sortDir: defaultDir });
+                }}
+                className="w-full h-9 px-2.5 rounded-[5px] bg-[#0E0E12] border border-white/12 text-xs text-[#F5F5F5]"
+              >
+                <option value="title">{dict.library.sortTitle}</option>
+                <option value="last_played">{dict.library.sortLastPlayed}</option>
+                <option value="playtime">{dict.library.sortPlaytime}</option>
+                <option value="added">{dict.library.sortAdded}</option>
+                <option value="release_year">{dict.library.sortYear}</option>
+              </select>
+            </div>
+
+            <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
+                  Genres
+                </p>
+                {query.genre && query.genre !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuery({ genre: "all" })}
+                    className="font-mono text-[10px] text-[#00E5FF] hover:underline"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                {filterOptions.genres.length === 0 ? (
+                  <p className="text-xs text-[#92929D]/70">No genres yet</p>
+                ) : (
+                  filterOptions.genres.map((genre) => {
+                    const active = query.genre === genre;
+                    const count = genreCounts.get(genre) ?? 0;
+                    return (
+                      <button
+                        key={genre}
+                        type="button"
+                        onClick={() => onChangeQuery({ genre: active ? "all" : genre })}
+                        className={`w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded-[4px] text-xs transition-colors ${
+                          active
+                            ? "text-[#00E5FF] bg-white/[0.05] font-semibold"
+                            : "text-[#D4D4DC] hover:text-[#F5F5F5] hover:bg-white/[0.03]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`h-3.5 w-3.5 rounded-[2px] border shrink-0 flex items-center justify-center ${
+                              active
+                                ? "border-[#00E5FF] bg-[#00E5FF]/20"
+                                : "border-white/20 bg-transparent"
+                            }`}
+                          >
+                            {active ? (
+                              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#00E5FF]" />
+                            ) : null}
+                          </span>
+                          <span className="truncate">{genre}</span>
+                        </span>
+                        <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#92929D]">
+                  Platforms
+                </p>
+                {query.platform && query.platform !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuery({ platform: "all" })}
+                    className="font-mono text-[10px] text-[#00E5FF] hover:underline"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                {ALL_PLATFORMS.map((plat) => {
+                  const active = query.platform === plat;
+                  const count = platformCounts.get(plat) ?? 0;
+                  if (count === 0 && !active) return null;
+                  return (
+                    <button
+                      key={plat}
+                      type="button"
+                      onClick={() => onChangeQuery({ platform: active ? "all" : plat })}
+                      className={`w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded-[4px] text-xs transition-colors ${
+                        active
+                          ? "text-[#00E5FF] bg-white/[0.05] font-semibold"
+                          : "text-[#D4D4DC] hover:text-[#F5F5F5] hover:bg-white/[0.03]"
+                      }`}
+                    >
+                      <span className="truncate">{PLATFORM_LABELS[plat]}</span>
+                      <span className="font-mono text-[10px] text-[#92929D] tabular-nums">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+        ) : null}
+
+        <div className="flex-1 min-w-0 flex flex-col min-h-0">
       {loading && games.length === 0 ? (
         <LoadingState label="Querying local SQLite library..." />
       ) : error ? (
@@ -523,20 +700,20 @@ export function LibraryView({
                     <div
                       onMouseEnter={() => onHoverGame(game)}
                       onContextMenu={(e) => openMenuForGame(e, game)}
-                      className="h-[60px] px-3.5 rounded-[6px] bg-[#1A1A20]/90 border border-white/[0.07] hover:border-[#00E5FF]/45 flex items-center justify-between gap-4 transition-colors"
+                      className="h-[68px] px-4 rounded-[6px] bg-[#0E0E12]/95 border border-white/[0.08] hover:border-[#00E5FF]/50 flex items-center justify-between gap-4 transition-colors"
                     >
                       <button
                         type="button"
                         onClick={() => onOpenGame(game.id)}
-                        className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                        className="flex items-center gap-3.5 min-w-0 flex-1 text-left"
                       >
-                        <div className="h-11 w-8 shrink-0 rounded-[3px] overflow-hidden bg-[#121216] border border-white/10 flex items-center justify-center">
+                        <div className="h-12 w-9 shrink-0 rounded-[4px] overflow-hidden bg-[#121216] border border-white/10 flex items-center justify-center">
                           {cover ? (
                             <img
                               src={cover}
                               alt={game.title}
-                              width={32}
-                              height={44}
+                              width={36}
+                              height={48}
                               loading="lazy"
                               className="h-full w-full object-cover"
                             />
@@ -546,25 +723,52 @@ export function LibraryView({
                             </span>
                           )}
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-[#F5F5F5] truncate">
-                              {game.title}
-                            </span>
-                            {game.isFavorite ? (
-                              <StarIcon filled className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
-                            ) : null}
+                        <div className="min-w-0 flex-1 grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                          <div className="md:col-span-5 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-[#F5F5F5] truncate">
+                                {game.title}
+                              </span>
+                              {game.isFavorite ? (
+                                <StarIcon filled className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
+                              ) : null}
+                            </div>
+                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#92929D] truncate">
+                              {game.releaseYear ?? "Unknown Year"}
+                            </p>
                           </div>
-                          <p className="text-[11px] font-mono text-[#92929D] truncate">
-                            {PLATFORM_LABELS[game.platform]}
-                            {game.genres.length > 0 ? ` · ${game.genres.slice(0, 2).join(", ")}` : ""}
-                          </p>
+
+                          <div className="hidden md:block md:col-span-3 min-w-0">
+                            <p className="text-[9px] font-mono uppercase tracking-wider text-[#92929D]">
+                              Genre
+                            </p>
+                            <p className="text-xs text-[#D4D4DC] truncate">
+                              {game.genres.length > 0 ? game.genres.slice(0, 2).join(", ") : "-"}
+                            </p>
+                          </div>
+
+                          <div className="hidden md:block md:col-span-2 min-w-0">
+                            <p className="text-[9px] font-mono uppercase tracking-wider text-[#92929D]">
+                              Platform
+                            </p>
+                            <p className="text-xs text-[#D4D4DC] truncate">
+                              {PLATFORM_LABELS[game.platform]}
+                            </p>
+                          </div>
+
+                          <div className="hidden md:block md:col-span-2 min-w-0 text-right">
+                            <p className="text-[9px] font-mono uppercase tracking-wider text-[#92929D]">
+                              Playtime
+                            </p>
+                            <p className="text-xs font-mono text-[#F5F5F5] tabular-nums">
+                              {formatPlaytime(game.totalPlaytimeSeconds)}
+                            </p>
+                          </div>
                         </div>
                       </button>
 
-                      <div className="hidden md:flex items-center gap-6 text-xs font-mono text-[#92929D] tabular-nums shrink-0">
-                        <span>{formatPlaytime(game.totalPlaytimeSeconds)}</span>
-                        <span className="w-28 text-right">
+                      <div className="hidden xl:flex items-center gap-3 text-xs font-mono text-[#92929D] tabular-nums shrink-0">
+                        <span className="w-24 text-right">
                           {formatShortDate(game.lastPlayedAt)}
                         </span>
                         <StatusBadge tone={game.status === "missing" ? "danger" : "neutral"}>
@@ -608,6 +812,8 @@ export function LibraryView({
                       title={game.title}
                       platformLabel={PLATFORM_LABELS[game.platform]}
                       subtitle={formatPlaytime(game.totalPlaytimeSeconds)}
+                      releaseYear={game.releaseYear}
+                      genres={game.genres}
                       imageUrl={game.coverPath}
                       isFavorite={game.isFavorite}
                       isMissing={game.status === "missing"}
@@ -623,6 +829,8 @@ export function LibraryView({
           </div>
         </div>
       )}
+        </div>
+      </div>
 
       <ContextMenu
         open={contextMenu.open}
