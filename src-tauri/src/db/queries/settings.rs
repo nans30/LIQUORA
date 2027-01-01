@@ -24,6 +24,8 @@ pub fn ensure_default_settings(conn: &Connection) -> AppResult<()> {
         ("autoBackupSaves", json!(defaults.auto_backup_saves)),
         ("autoStartWindows", json!(defaults.auto_start_windows)),
         ("backgroundTracking", json!(defaults.background_tracking)),
+        ("minimizeToTray", json!(defaults.minimize_to_tray)),
+        ("discordRpcEnabled", json!(defaults.discord_rpc_enabled)),
         ("portableMode", json!(defaults.portable_mode)),
     ];
 
@@ -96,6 +98,16 @@ pub fn get_settings(conn: &Connection) -> AppResult<AppSettings> {
                     settings.background_tracking = b;
                 }
             }
+            "minimizeToTray" => {
+                if let Some(b) = val.as_bool() {
+                    settings.minimize_to_tray = b;
+                }
+            }
+            "discordRpcEnabled" => {
+                if let Some(b) = val.as_bool() {
+                    settings.discord_rpc_enabled = b;
+                }
+            }
             "portableMode" => {
                 if let Some(b) = val.as_bool() {
                     settings.portable_mode = b;
@@ -145,7 +157,8 @@ fn validate_setting(key: &str, value: &Value) -> AppResult<()> {
             }
         }
         "sidebarCollapsed" | "reducedMotion" | "achievementSound" | "inkMemoryEnabled"
-        | "autoBackupSaves" | "autoStartWindows" | "backgroundTracking" | "portableMode" => {
+        | "autoBackupSaves" | "autoStartWindows" | "backgroundTracking" | "minimizeToTray"
+        | "discordRpcEnabled" | "portableMode" => {
             if !value.is_boolean() {
                 return Err(AppError::Validation(format!("{key} must be a boolean")));
             }

@@ -8,10 +8,12 @@ pub mod state;
 
 use std::sync::Arc;
 
-use tauri::Manager;
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 use tracing::{error, info};
 
-use crate::db::queries::scan_dirs;
+use crate::db::queries::{scan_dirs, settings};
 use crate::services::download_manager::DownloadManager;
 use crate::services::playtime_tracker::PlaytimeTracker;
 use crate::state::AppState;
@@ -56,7 +58,23 @@ pub fn run() {
                 state.paths.cache_dir.clone(),
                 app.handle().clone(),
             );
+
+            setup_system_tray(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<AppState>();
+                let minimize_to_tray = state
+                    .db
+                    .with_conn(settings::get_settings)
+                    .map(|s| s.minimize_to_tray)
+                    .unwrap_or(false);
+                if minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap::get_app_bootstrap,
@@ -154,7 +172,80 @@ pub fn run() {
             commands::vault::delete_save_backup,
             commands::vault::export_full_library,
             commands::vault::import_full_library,
+            commands::workshop::get_workshop_overview,
+            commands::workshop::set_active_theme,
+            commands::workshop::install_custom_theme,
+            commands::workshop::delete_custom_theme,
+            commands::workshop::get_ink_hunt_overview,
+            commands::workshop::claim_ink_hunt_challenge,
+            commands::workshop::get_desktop_status,
+            commands::workshop::update_discord_presence,
+            commands::workshop::hide_window_to_tray,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LIQUORA desktop application");
+}
+
+fn setup_system_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let show_item = MenuItemBuilder::with_id("tray_show", "Show LIQUORA").build(app)?;
+    let big_picture_item =
+        MenuItemBuilder::with_id("tray_big_picture", "Big Picture Mode").build(app)?;
+    let hide_item = MenuItemBuilder::with_id("tray_hide", "Minimize to Tray").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("tray_quit", "Quit LIQUORA").build(app)?;
+
+    let menu = MenuBuilder::new(app)
+        .items(&[&show_item, &big_picture_item, &hide_item, &quit_item])
+        .build()?;
+
+    let mut builder = TrayIconBuilder::with_id("liquora-tray")
+        .tooltip("LIQUORA - All Your Games. One Flow.")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "tray_show" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+            "tray_big_picture" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+                let _ = app.emit("liquora://toggle-big-picture", true);
+            }
+            "tray_hide" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            "tray_quit" => {
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                if let Some(w) = tray.app_handle().get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+
+    let _ = builder.build(app)?;
+    Ok(())
 }

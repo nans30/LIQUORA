@@ -106,8 +106,7 @@ pub fn list_all_themes(data_dir: &Path) -> AppResult<Vec<ThemeDefinition>> {
             if let Ok(raw) = fs::read_to_string(&path) {
                 if let Ok(mut parsed) = serde_json::from_str::<ThemeDefinition>(&raw) {
                     parsed.built_in = false;
-                    if validate_theme(&parsed).is_ok()
-                        && !themes.iter().any(|t| t.id == parsed.id)
+                    if validate_theme(&parsed).is_ok() && !themes.iter().any(|t| t.id == parsed.id)
                     {
                         themes.push(parsed);
                     }
@@ -309,9 +308,7 @@ fn validate_theme(t: &ThemeDefinition) -> AppResult<()> {
 
 fn is_valid_hex_color(raw: &str) -> bool {
     let bytes = raw.trim().as_bytes();
-    bytes.len() == 7
-        && bytes[0] == b'#'
-        && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
+    bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
 }
 
 #[cfg(test)]

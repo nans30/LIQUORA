@@ -21,7 +21,9 @@ pub fn claim_weekly_challenge(conn: &Connection, challenge_id: &str) -> AppResul
         .challenges
         .iter()
         .find(|c| c.id == challenge_id)
-        .ok_or_else(|| AppError::NotFound(format!("INK Hunt challenge '{challenge_id}' not found")))?;
+        .ok_or_else(|| {
+            AppError::NotFound(format!("INK Hunt challenge '{challenge_id}' not found"))
+        })?;
 
     if !challenge.completed {
         return Err(AppError::Validation(format!(

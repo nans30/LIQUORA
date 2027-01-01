@@ -12,6 +12,8 @@ pub struct AppSettings {
     pub auto_backup_saves: bool,
     pub auto_start_windows: bool,
     pub background_tracking: bool,
+    pub minimize_to_tray: bool,
+    pub discord_rpc_enabled: bool,
     pub portable_mode: bool,
 }
 
@@ -27,6 +29,8 @@ impl Default for AppSettings {
             auto_backup_saves: true,
             auto_start_windows: false,
             background_tracking: true,
+            minimize_to_tray: false,
+            discord_rpc_enabled: false,
             portable_mode: false,
         }
     }

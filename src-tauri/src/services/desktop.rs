@@ -45,9 +45,7 @@ pub fn get_os_auto_start_enabled() -> bool {
         use winreg::enums::HKEY_CURRENT_USER;
         use winreg::RegKey;
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        if let Ok(run_key) =
-            hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")
-        {
+        if let Ok(run_key) = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run") {
             let val: Result<String, _> = run_key.get_value("LIQUORA");
             return val.map(|s| !s.trim().is_empty()).unwrap_or(false);
         }
@@ -139,7 +137,12 @@ impl DiscordRpcManager {
         self.connected.lock().map(|g| *g).unwrap_or(false)
     }
 
-    pub fn update_activity(&self, enabled: bool, game_title: Option<&str>, state_text: &str) -> bool {
+    pub fn update_activity(
+        &self,
+        enabled: bool,
+        game_title: Option<&str>,
+        state_text: &str,
+    ) -> bool {
         if !enabled {
             if let Ok(mut guard) = self.connected.lock() {
                 *guard = false;
@@ -186,7 +189,8 @@ fn send_discord_ipc_presence(client_id: &str, game_title: Option<&str>, state_te
             if pipe.read_exact(&mut header).is_err() {
                 continue;
             }
-            let resp_len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
+            let resp_len =
+                u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
             if resp_len <= 64 * 1024 {
                 let mut discard = vec![0u8; resp_len];
                 let _ = pipe.read_exact(&mut discard);
