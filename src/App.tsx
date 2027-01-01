@@ -442,8 +442,12 @@ export function App() {
       void loadDownloads();
       void loadLibrary();
       void loadHome();
+      void loadAchievementsOverview();
+      void loadAchievementsList();
+      void refreshBootstrapQuiet();
       if (selectedGameDetail?.id) {
         void openGameDetail(selectedGameDetail.id);
+        void loadGameAchievements(selectedGameDetail.id);
       }
     }).then((fn) => {
       disposeDownloads = fn;

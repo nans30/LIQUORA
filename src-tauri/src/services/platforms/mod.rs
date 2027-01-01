@@ -165,38 +165,60 @@ pub async fn detect_owned_uninstalled_platforms(
     }
 
     // Also include uninstalled games from secondary Steam accounts found in local userdata
-    for (app_id, (mins, owner_label)) in &steam_owners {
-        if installed_steam_ids.contains(app_id) || !seen_steam_ids.insert(app_id.clone()) {
-            continue;
-        }
-        let resolved_title =
-            crate::services::metadata::fetch_metadata_for_provider(db, "steam", app_id)
+    let missing_secondary: Vec<(String, i64, String)> = steam_owners
+        .iter()
+        .filter_map(|(app_id, (mins, owner_label))| {
+            if installed_steam_ids.contains(app_id) || !seen_steam_ids.insert(app_id.clone()) {
+                return None;
+            }
+            Some((app_id.clone(), *mins, owner_label.clone()))
+        })
+        .collect();
+
+    if !missing_secondary.is_empty() {
+        let missing_ids: Vec<String> = missing_secondary
+            .iter()
+            .map(|(id, _, _)| id.clone())
+            .collect();
+        let browse_map = match crate::services::metadata::build_http_client() {
+            Ok(client) => {
+                crate::services::metadata::steam_store::fetch_steam_store_browse_batch(
+                    &client,
+                    &missing_ids,
+                )
                 .await
-                .ok()
-                .and_then(|p| p.title)
-                .unwrap_or_else(|| format!("Steam App {app_id}"));
-        let raw = RawPlatformGame {
-            title: resolved_title,
-            platform: "steam".to_string(),
-            platform_app_id: app_id.clone(),
-            install_dir: String::new(),
-            executable_path: None,
-            launch_uri: Some(format!("steam://install/{app_id}")),
-            size_bytes: 0,
-            game_version: None,
+            }
+            Err(_) => HashMap::new(),
         };
-        let enriched = enrich_with_duplicate_status(
-            raw,
-            "uninstalled",
-            (*mins).max(0) * 60,
-            Some(owner_label.clone()),
-            &existing,
-        );
-        steam_found += 1;
-        if !enriched.already_imported {
-            steam_new += 1;
+
+        for (app_id, mins, owner_label) in missing_secondary {
+            let resolved_title = browse_map
+                .get(&app_id)
+                .and_then(|item| item.name.clone())
+                .unwrap_or_else(|| format!("Steam App {app_id}"));
+            let raw = RawPlatformGame {
+                title: resolved_title,
+                platform: "steam".to_string(),
+                platform_app_id: app_id.clone(),
+                install_dir: String::new(),
+                executable_path: None,
+                launch_uri: Some(format!("steam://install/{app_id}")),
+                size_bytes: 0,
+                game_version: None,
+            };
+            let enriched = enrich_with_duplicate_status(
+                raw,
+                "uninstalled",
+                mins.max(0) * 60,
+                Some(owner_label),
+                &existing,
+            );
+            steam_found += 1;
+            if !enriched.already_imported {
+                steam_new += 1;
+            }
+            detected_games.push(enriched);
         }
-        detected_games.push(enriched);
     }
 
     let steam_accounts_count = steam::detect_all_local_steam_accounts().len();

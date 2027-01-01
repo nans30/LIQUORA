@@ -180,19 +180,33 @@ pub async fn sync_steam_game_achievements(
     game_id: &str,
     force_refresh: bool,
 ) -> AppResult<SteamAchievementSyncReport> {
-    let (title, platform, raw_app_id, install_dir, exe_path, steam_id, api_key) =
+    let (title, platform, raw_app_id, install_dir, exe_path, account_owner, configured_steam_id, api_key) =
         db.with_conn(|conn| {
-            let row: (String, String, Option<String>, Option<String>, Option<String>) = conn
+            let row: (
+                String,
+                String,
+                Option<String>,
+                Option<String>,
+                Option<String>,
+                Option<String>,
+            ) = conn
                 .query_row(
-                    "SELECT title, platform, platform_app_id, install_dir, executable_path FROM games WHERE id = ?1",
+                    "SELECT title, platform, platform_app_id, install_dir, executable_path, account_owner FROM games WHERE id = ?1",
                     params![game_id],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                        ))
+                    },
                 )
                 .map_err(|_| AppError::NotFound(format!("game '{game_id}' not found")))?;
 
-            let sid = read_setting_string(conn, KEY_STEAM_ID)?
-                .or_else(|| steam_platform::detect_local_steam_account().map(|a| a.steam_id))
-                .unwrap_or_default();
+            let sid = read_setting_string(conn, KEY_STEAM_ID)?.unwrap_or_default();
             let key = read_setting_string(conn, KEY_STEAM_API_KEY)?
                 .or_else(|| {
                     std::env::var("STEAM_WEB_API_KEY")
@@ -206,10 +220,39 @@ pub async fn sync_steam_game_achievements(
                 row.2.unwrap_or_default(),
                 row.3,
                 row.4,
+                row.5.unwrap_or_default(),
                 sid,
                 key,
             ))
         })?;
+
+    // Build prioritized list of candidate SteamID64s (matching game's account_owner first, then configured ID, then remaining local accounts)
+    let local_accounts = steam_platform::detect_all_local_steam_accounts();
+    let mut candidate_steam_ids: Vec<String> = Vec::new();
+    let mut push_unique_id = |id: &str| {
+        let trimmed = id.trim();
+        if !trimmed.is_empty()
+            && trimmed.chars().all(|c| c.is_ascii_digit())
+            && !candidate_steam_ids
+                .iter()
+                .any(|existing| existing == trimmed)
+        {
+            candidate_steam_ids.push(trimmed.to_string());
+        }
+    };
+
+    let owner_lower = account_owner.to_lowercase();
+    if !owner_lower.is_empty() {
+        for acc in &local_accounts {
+            if owner_lower.contains(&acc.persona_name.to_lowercase()) {
+                push_unique_id(&acc.steam_id);
+            }
+        }
+    }
+    push_unique_id(&configured_steam_id);
+    for acc in &local_accounts {
+        push_unique_id(&acc.steam_id);
+    }
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
@@ -295,11 +338,49 @@ pub async fn sync_steam_game_achievements(
 
     let mut used_cache = false;
 
-    // 0. Zero-API-Key Public Steam SSR Achievements (schema + icons + global % + user unlocked trophies!)
-    let ssr_bundle = if !steam_id.is_empty() && steam_id.chars().all(|c| c.is_ascii_digit()) {
-        fetch_public_steam_ssr_achievements(&client, &steam_id, app_id)
-            .await
-            .ok()
+    // 0. Zero-API-Key Public Steam SSR Achievements across all candidate Steam accounts
+    // (schema + icons + global % + merged user unlocked trophies from primary & secondary accounts!)
+    let mut merged_ssr_schema: Vec<SteamSchemaItem> = Vec::new();
+    let mut merged_ssr_percentages: HashMap<String, f64> = HashMap::new();
+    let mut merged_ssr_unlocks_map: HashMap<String, SteamPlayerUnlockItem> = HashMap::new();
+
+    for sid in &candidate_steam_ids {
+        if let Ok(bundle) = fetch_public_steam_ssr_achievements(&client, sid, app_id).await {
+            if merged_ssr_schema.is_empty() && !bundle.schema.is_empty() {
+                merged_ssr_schema = bundle.schema;
+            }
+            if merged_ssr_percentages.is_empty() && !bundle.percentages.is_empty() {
+                merged_ssr_percentages = bundle.percentages;
+            }
+            if is_official_steam_game {
+                for u in bundle.unlocks {
+                    if u.achieved {
+                        merged_ssr_unlocks_map
+                            .entry(u.external_key.clone())
+                            .and_modify(|existing| {
+                                if existing.unlocked_at.is_none() && u.unlocked_at.is_some() {
+                                    existing.unlocked_at = u.unlocked_at.clone();
+                                }
+                            })
+                            .or_insert(u);
+                    }
+                }
+            } else if !merged_ssr_schema.is_empty() {
+                // Non-Steam games only need schema + global percentages, never user unlocks
+                break;
+            }
+        }
+    }
+
+    let ssr_bundle = if !merged_ssr_schema.is_empty()
+        || !merged_ssr_percentages.is_empty()
+        || !merged_ssr_unlocks_map.is_empty()
+    {
+        Some(PublicSteamSsrBundle {
+            schema: merged_ssr_schema,
+            percentages: merged_ssr_percentages,
+            unlocks: merged_ssr_unlocks_map.into_values().collect(),
+        })
     } else {
         None
     };
@@ -425,24 +506,30 @@ pub async fn sync_steam_game_achievements(
 
     if is_official_steam_game
         && player_unlocks.is_empty()
-        && !steam_id.is_empty()
+        && !candidate_steam_ids.is_empty()
         && !api_key.is_empty()
     {
-        let resp = client
-            .get("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/")
-            .query(&[
-                ("key", api_key.as_str()),
-                ("steamid", steam_id.as_str()),
-                ("appid", app_id),
-                ("format", "json"),
-            ])
-            .send()
-            .await;
+        for sid in &candidate_steam_ids {
+            let resp = client
+                .get("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/")
+                .query(&[
+                    ("key", api_key.as_str()),
+                    ("steamid", sid.as_str()),
+                    ("appid", app_id),
+                    ("format", "json"),
+                ])
+                .send()
+                .await;
 
-        if let Ok(r) = resp {
-            if r.status().is_success() {
-                let text = r.text().await.unwrap_or_default();
-                player_unlocks = parse_player_achievements_json(&text).unwrap_or_default();
+            if let Ok(r) = resp {
+                if r.status().is_success() {
+                    let text = r.text().await.unwrap_or_default();
+                    let found = parse_player_achievements_json(&text).unwrap_or_default();
+                    if found.iter().any(|u| u.achieved) {
+                        player_unlocks = found;
+                        break;
+                    }
+                }
             }
         }
     }

@@ -116,6 +116,133 @@ pub async fn fetch_steam_app_details(
     Ok(payload)
 }
 
+#[derive(Debug, Clone)]
+pub struct SteamBrowseBatchItem {
+    pub app_id: String,
+    pub name: Option<String>,
+    pub cover_url: Option<String>,
+    pub banner_url: Option<String>,
+    pub logo_url: Option<String>,
+}
+
+/// Resolves names and exact hashed 2024-2026+ artwork URLs for up to 50 Steam AppIDs
+/// in a single public `IStoreBrowseService/GetItems/v1` request (zero API key, avoids HTTP 429).
+pub async fn fetch_steam_store_browse_batch(
+    client: &reqwest::Client,
+    app_ids: &[String],
+) -> std::collections::HashMap<String, SteamBrowseBatchItem> {
+    let mut out = std::collections::HashMap::new();
+    let numeric_ids: Vec<u64> = app_ids
+        .iter()
+        .filter_map(|s| s.trim().parse::<u64>().ok())
+        .collect();
+    if numeric_ids.is_empty() {
+        return out;
+    }
+
+    for chunk in numeric_ids.chunks(50) {
+        let ids_json: Vec<serde_json::Value> = chunk
+            .iter()
+            .map(|&id| serde_json::json!({ "appid": id }))
+            .collect();
+        let input_json = serde_json::json!({
+            "ids": ids_json,
+            "context": { "country_code": "US" },
+            "data_request": { "include_assets": true }
+        })
+        .to_string();
+
+        let Ok(resp) = client
+            .get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")
+            .query(&[("input_json", input_json.as_str())])
+            .send()
+            .await
+        else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(body) = resp.json::<serde_json::Value>().await else {
+            continue;
+        };
+        let Some(items) = body
+            .pointer("/response/store_items")
+            .and_then(serde_json::Value::as_array)
+        else {
+            continue;
+        };
+
+        for item in items {
+            let Some(appid) = item.get("appid").and_then(serde_json::Value::as_u64) else {
+                continue;
+            };
+            let app_id = appid.to_string();
+            let name = item
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned);
+
+            let (cover_url, banner_url, logo_url) = if let Some(assets) = item.get("assets") {
+                if let Some(format_tpl) = assets
+                    .get("asset_url_format")
+                    .and_then(serde_json::Value::as_str)
+                {
+                    let resolve = |keys: &[&str]| -> Option<String> {
+                        for &k in keys {
+                            if let Some(file) = assets
+                                .get(k)
+                                .and_then(serde_json::Value::as_str)
+                                .filter(|s| !s.trim().is_empty())
+                            {
+                                let rel = format_tpl.replace("${FILENAME}", file);
+                                return Some(format!(
+                                    "https://shared.fastly.steamstatic.com/store_item_assets/{rel}"
+                                ));
+                            }
+                        }
+                        None
+                    };
+                    (
+                        resolve(&[
+                            "library_capsule_2x",
+                            "library_capsule",
+                            "main_capsule",
+                            "header",
+                        ]),
+                        resolve(&[
+                            "library_hero_2x",
+                            "library_hero",
+                            "page_background",
+                            "header",
+                        ]),
+                        resolve(&["library_logo_2x", "library_logo"]),
+                    )
+                } else {
+                    (None, None, None)
+                }
+            } else {
+                (None, None, None)
+            };
+
+            out.insert(
+                app_id.clone(),
+                SteamBrowseBatchItem {
+                    app_id,
+                    name,
+                    cover_url,
+                    banner_url,
+                    logo_url,
+                },
+            );
+        }
+    }
+
+    out
+}
+
 async fn fetch_steam_store_browse_assets(
     client: &reqwest::Client,
     app_id: &str,

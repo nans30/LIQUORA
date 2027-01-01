@@ -262,9 +262,126 @@ struct EpicCatalogEntry {
     id: Option<String>,
     namespace: Option<String>,
     title: Option<String>,
+    description: Option<String>,
+    developer: Option<String>,
     categories: Option<Vec<EpicCatalogCategory>>,
     release_info: Option<Vec<EpicReleaseInfo>>,
     main_game_item: Option<serde_json::Value>,
+    key_images: Option<Vec<EpicKeyImage>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct EpicKeyImage {
+    #[serde(rename = "type")]
+    image_type: Option<String>,
+    url: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EpicCatalogArtMeta {
+    pub description: Option<String>,
+    pub developer: Option<String>,
+    pub cover_url: Option<String>,
+    pub banner_url: Option<String>,
+    pub logo_url: Option<String>,
+}
+
+/// Builds a map of Epic `app_id -> (cover_url, banner_url, logo_url, developer, description)`
+/// directly from local `catcache.bin` so even Epic-exclusive titles always get official artwork.
+pub fn build_epic_catcache_artwork_map() -> std::collections::HashMap<String, EpicCatalogArtMeta> {
+    let mut map = std::collections::HashMap::new();
+    let Some(cache_path) = locate_epic_catcache_bin() else {
+        return map;
+    };
+    let Ok(raw_bytes) = fs::read(&cache_path) else {
+        return map;
+    };
+    let raw_str = String::from_utf8_lossy(&raw_bytes);
+    let cleaned: String = raw_str.chars().filter(|c| !c.is_whitespace()).collect();
+    let decoded = match BASE64.decode(cleaned.as_bytes()) {
+        Ok(bytes) => bytes,
+        Err(_) => raw_bytes,
+    };
+    let json_text = String::from_utf8_lossy(&decoded);
+    let Ok(entries) = serde_json::from_str::<Vec<EpicCatalogEntry>>(&json_text) else {
+        return map;
+    };
+
+    for entry in entries {
+        let app_id = entry
+            .release_info
+            .as_ref()
+            .and_then(|list| {
+                list.iter()
+                    .find_map(|r| r.app_id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+            })
+            .or_else(|| entry.id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+            .unwrap_or("")
+            .to_string();
+        if app_id.is_empty() {
+            continue;
+        }
+        let images = entry.key_images.unwrap_or_default();
+        let pick_img = |types: &[&str]| -> Option<String> {
+            for &t in types {
+                if let Some(u) = images.iter().find_map(|img| {
+                    let matched = img
+                        .image_type
+                        .as_deref()
+                        .is_some_and(|it| it.eq_ignore_ascii_case(t));
+                    if matched {
+                        img.url
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(ToOwned::to_owned)
+                    } else {
+                        None
+                    }
+                }) {
+                    return Some(u);
+                }
+            }
+            None
+        };
+
+        let cover_url = pick_img(&[
+            "DieselGameBoxTall",
+            "OfferImageTall",
+            "Thumbnail",
+            "DieselGameBox",
+        ]);
+        let banner_url = pick_img(&[
+            "DieselGameBox",
+            "OfferImageWide",
+            "DieselStoreFrontWide",
+            "Featured",
+        ]);
+        let logo_url = pick_img(&["DieselGameBoxLogo", "ProductLogo"]);
+
+        map.insert(
+            app_id,
+            EpicCatalogArtMeta {
+                description: entry
+                    .description
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToOwned::to_owned),
+                developer: entry
+                    .developer
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToOwned::to_owned),
+                cover_url,
+                banner_url,
+                logo_url,
+            },
+        );
+    }
+
+    map
 }
 
 #[derive(Debug, Deserialize)]

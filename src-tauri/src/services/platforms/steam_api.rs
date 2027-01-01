@@ -162,14 +162,17 @@ pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamG
     // (Valve now gates steamcommunity.com/profiles/.../games/ behind a browser login wall)
     let local_apps = steam::detect_local_steam_apps_from_userdata(Some(&steam_id64));
     if !local_apps.is_empty() {
-        let mut out = Vec::new();
-        for (appid, mins) in local_apps.into_iter().take(40) {
+        let id_strings: Vec<String> = local_apps.iter().map(|(id, _)| id.to_string()).collect();
+        let browse_map = crate::services::metadata::steam_store::fetch_steam_store_browse_batch(
+            &client,
+            &id_strings,
+        )
+        .await;
+
+        let mut out = Vec::with_capacity(local_apps.len());
+        for (appid, mins) in local_apps {
             let id_str = appid.to_string();
-            let resolved_name =
-                crate::services::metadata::fetch_metadata_for_provider(db, "steam", &id_str)
-                    .await
-                    .ok()
-                    .and_then(|p| p.title);
+            let resolved_name = browse_map.get(&id_str).and_then(|item| item.name.clone());
             out.push(OwnedSteamGame {
                 appid,
                 name: resolved_name,
