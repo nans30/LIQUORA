@@ -9,3 +9,4 @@ pub mod scanner;
 pub mod vault;
 pub mod verifier;
 pub mod watcher;
+pub mod workshop;
