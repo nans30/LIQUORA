@@ -4,8 +4,8 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::error::AppResult;
 use crate::models::platform::{
-    ImportPlatformGameInput, PlatformDetectionReport, SaveSteamIntegrationInput,
-    SteamIntegrationConfig, SteamPlaytimeSyncReport,
+    ImportPlatformGameInput, OneClickSyncReport, PlatformDetectionReport,
+    SaveSteamIntegrationInput, SteamIntegrationConfig, SteamPlaytimeSyncReport,
 };
 use crate::models::scanner::ImportSummary;
 use crate::services::achievements::steam;
@@ -93,4 +93,119 @@ pub async fn sync_official_steam_playtime(
     state: State<'_, AppState>,
 ) -> AppResult<SteamPlaytimeSyncReport> {
     steam_api::sync_official_steam_playtime(&state.db).await
+}
+
+#[tauri::command]
+pub async fn sync_all_games_full(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<OneClickSyncReport> {
+    // 1. Import any newly detected installed games across all supported launchers
+    let installed_report = state
+        .db
+        .with_conn(|conn| platforms::detect_installed_platforms(conn, None))?;
+    let installed_inputs: Vec<ImportPlatformGameInput> = installed_report
+        .games
+        .into_iter()
+        .filter(|g| !g.already_imported)
+        .map(|g| ImportPlatformGameInput {
+            title: g.title,
+            platform: g.platform,
+            platform_app_id: g.platform_app_id,
+            install_dir: g.install_dir,
+            executable_path: g.executable_path,
+            launch_uri: g.launch_uri,
+            size_bytes: g.size_bytes,
+            game_version: g.game_version,
+            status: "installed".to_string(),
+            platform_playtime_seconds: g.platform_playtime_seconds,
+        })
+        .collect();
+    let installed_imported = if installed_inputs.is_empty() {
+        0
+    } else {
+        state
+            .db
+            .with_conn(|conn| platforms::import_platform_games(conn, &installed_inputs))?
+            .imported_count
+    };
+
+    // 2. Import any newly detected owned/uninstalled Steam & Epic games
+    let uninstalled_imported = match platforms::detect_owned_uninstalled_platforms(&state.db).await
+    {
+        Ok(uninstalled_report) => {
+            let inputs: Vec<ImportPlatformGameInput> = uninstalled_report
+                .games
+                .into_iter()
+                .filter(|g| !g.already_imported)
+                .map(|g| ImportPlatformGameInput {
+                    title: g.title,
+                    platform: g.platform,
+                    platform_app_id: g.platform_app_id,
+                    install_dir: g.install_dir,
+                    executable_path: g.executable_path,
+                    launch_uri: g.launch_uri,
+                    size_bytes: g.size_bytes,
+                    game_version: g.game_version,
+                    status: "uninstalled".to_string(),
+                    platform_playtime_seconds: g.platform_playtime_seconds,
+                })
+                .collect();
+            if inputs.is_empty() {
+                0
+            } else {
+                state
+                    .db
+                    .with_conn(|conn| platforms::import_platform_games(conn, &inputs))?
+                    .imported_count
+            }
+        }
+        Err(_) => 0,
+    };
+
+    // 3. Collect all games in library to enrich artwork, metadata, and trophies
+    let (all_game_ids, total_library_games) = state.db.with_conn(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM games WHERE is_hidden = 0 ORDER BY CASE WHEN status = 'installed' THEN 0 ELSE 1 END, added_at DESC",
+        )?;
+        let ids: Vec<String> = stmt
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        let total = ids.len();
+        Ok((ids, total))
+    })?;
+
+    let queued_for_enrichment = all_game_ids.len();
+
+    if !all_game_ids.is_empty() {
+        let db = Arc::clone(&state.db);
+        let cache_dir = state.paths.cache_dir.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut updated_since_emit = 0usize;
+            for gid in all_game_ids {
+                let synced_steam =
+                    steam::sync_steam_game_achievements(&db, Some(&cache_dir), &gid, false)
+                        .await
+                        .is_ok();
+                if !synced_steam {
+                    let _ = metadata::auto_fetch_and_apply_metadata(&db, &cache_dir, &gid).await;
+                }
+                updated_since_emit += 1;
+                if updated_since_emit >= 2 {
+                    let _ = app_handle.emit("liquora://downloads-updated", true);
+                    updated_since_emit = 0;
+                }
+            }
+            if updated_since_emit > 0 {
+                let _ = app_handle.emit("liquora://downloads-updated", true);
+            }
+        });
+    }
+
+    Ok(OneClickSyncReport {
+        installed_imported,
+        uninstalled_imported,
+        queued_for_enrichment,
+        total_library_games,
+    })
 }

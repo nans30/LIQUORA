@@ -529,6 +529,13 @@ export interface SteamPlaytimeSyncReport {
   totalPlatformSeconds: number;
 }
 
+export interface OneClickSyncReport {
+  installedImported: number;
+  uninstalledImported: number;
+  queuedForEnrichment: number;
+  totalLibraryGames: number;
+}
+
 export interface MetadataSearchCandidate {
   provider: string;
   externalId: string;

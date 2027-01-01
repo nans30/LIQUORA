@@ -51,6 +51,7 @@ import type {
   MetadataProvidersConfig,
   MetadataSearchCandidate,
   NewGameInput,
+  OneClickSyncReport,
   PassportOverview,
   PlatformDetectionReport,
   PlaySessionRecord,
@@ -954,6 +955,18 @@ export async function syncOfficialSteamPlaytime(): Promise<SteamPlaytimeSyncRepo
     throw new Error("Steam Web API sync requires the LIQUORA desktop runtime.");
   }
   return invoke<SteamPlaytimeSyncReport>("sync_official_steam_playtime");
+}
+
+export async function syncAllGamesFull(): Promise<OneClickSyncReport> {
+  if (!isTauriRuntime()) {
+    return {
+      installedImported: 0,
+      uninstalledImported: 0,
+      queuedForEnrichment: 0,
+      totalLibraryGames: 0,
+    };
+  }
+  return invoke<OneClickSyncReport>("sync_all_games_full");
 }
 
 export async function getMetadataProvidersConfig(): Promise<MetadataProvidersConfig> {

@@ -129,6 +129,7 @@ pub fn run() {
             commands::platforms::get_steam_integration_config,
             commands::platforms::save_steam_integration_config,
             commands::platforms::sync_official_steam_playtime,
+            commands::platforms::sync_all_games_full,
             commands::metadata::get_metadata_providers_config,
             commands::metadata::save_metadata_providers_config,
             commands::metadata::clear_artwork_cache,

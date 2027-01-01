@@ -158,9 +158,9 @@ pub async fn fetch_owned_steam_games(db: &Database) -> AppResult<Vec<OwnedSteamG
         }
     }
 
-    // Path 2: Zero-API-Key fallback — read Steam's local userdata/config/localconfig.vdf
+    // Path 2: Zero-API-Key fallback — read Steam's local userdata/<account32>/config/localconfig.vdf
     // (Valve now gates steamcommunity.com/profiles/.../games/ behind a browser login wall)
-    let local_apps = steam::detect_local_steam_apps_from_userdata();
+    let local_apps = steam::detect_local_steam_apps_from_userdata(Some(&steam_id64));
     if !local_apps.is_empty() {
         let mut out = Vec::new();
         for (appid, mins) in local_apps.into_iter().take(40) {

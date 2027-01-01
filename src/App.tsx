@@ -76,6 +76,7 @@ import {
   subscribeDragDrop,
   subscribePlaytimeUpdated,
   subscribeScanDirChanged,
+  syncAllGamesFull,
   toggleFullscreenWindow,
   toggleInkOverlay,
   updateDiscordPresence,
@@ -259,6 +260,7 @@ export function App() {
   const [platformSyncOpen, setPlatformSyncOpen] = useState(false);
   const [scannerInitialDir, setScannerInitialDir] = useState<string | null>(null);
   const [verifyingFiles, setVerifyingFiles] = useState(false);
+  const [syncingAllGames, setSyncingAllGames] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [createCollectionOpen, setCreateCollectionOpen] = useState(false);
   const [manualMatchTarget, setManualMatchTarget] = useState<{
@@ -795,6 +797,27 @@ export function App() {
                         setScannerOpen(true);
                       }}
                       onOpenPlatformSync={() => setPlatformSyncOpen(true)}
+                      syncingAll={syncingAllGames}
+                      onOneClickSyncAll={() => {
+                        setSyncingAllGames(true);
+                        void syncAllGamesFull()
+                          .then((rep) => {
+                            void Promise.all([loadLibrary(), loadHome(), loadAchievementsOverview()]);
+                            pushToast({
+                              kind: "success",
+                              title: `Sync All started (${rep.installedImported + rep.uninstalledImported} new game(s))`,
+                              description: `Syncing artwork, info, and trophies for ${rep.queuedForEnrichment} game(s) in background.`,
+                            });
+                          })
+                          .catch((err) => {
+                            pushToast({
+                              kind: "error",
+                              title: "Sync All failed",
+                              description: extractErrorMessage(err),
+                            });
+                          })
+                          .finally(() => setSyncingAllGames(false));
+                      }}
                       onVerifyInstallations={() => {
                         setVerifyingFiles(true);
                         void verifyInstallations()

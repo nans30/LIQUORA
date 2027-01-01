@@ -49,6 +49,8 @@ interface LibraryViewProps {
   onOpenAddGame: () => void;
   onOpenScanner: () => void;
   onOpenPlatformSync: () => void;
+  onOneClickSyncAll?: () => void;
+  syncingAll?: boolean;
   onVerifyInstallations: () => void;
   verifying: boolean;
   dragActive: boolean;
@@ -80,6 +82,8 @@ export function LibraryView({
   onOpenAddGame,
   onOpenScanner,
   onOpenPlatformSync,
+  onOneClickSyncAll,
+  syncingAll = false,
   onVerifyInstallations,
   verifying,
   dragActive,
@@ -296,6 +300,17 @@ export function LibraryView({
           >
             Verify Files
           </Button>
+          {onOneClickSyncAll ? (
+            <Button
+              size="sm"
+              variant="primary"
+              loading={syncingAll}
+              leftIcon={<RefreshIcon className="w-3.5 h-3.5" />}
+              onClick={onOneClickSyncAll}
+            >
+              Sync All
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"

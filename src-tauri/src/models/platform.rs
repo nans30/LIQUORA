@@ -84,3 +84,12 @@ pub struct SteamPlaytimeSyncReport {
     pub updated_games: usize,
     pub total_platform_seconds: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OneClickSyncReport {
+    pub installed_imported: usize,
+    pub uninstalled_imported: usize,
+    pub queued_for_enrichment: usize,
+    pub total_library_games: usize,
+}

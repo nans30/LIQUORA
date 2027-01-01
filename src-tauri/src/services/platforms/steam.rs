@@ -299,7 +299,7 @@ pub fn parse_loginusers_vdf(content: &str) -> Option<LocalSteamAccount> {
         .or_else(|| accounts.into_iter().next())
 }
 
-pub fn detect_local_steam_apps_from_userdata() -> Vec<(u64, i64)> {
+pub fn detect_local_steam_apps_from_userdata(steam_id64: Option<&str>) -> Vec<(u64, i64)> {
     let Some(steam_root) = locate_steam_root() else {
         return Vec::new();
     };
@@ -308,8 +308,20 @@ pub fn detect_local_steam_apps_from_userdata() -> Vec<(u64, i64)> {
         return Vec::new();
     };
 
+    // Convert 64-bit SteamID to 32-bit account folder name when provided
+    let target_account32 = steam_id64
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .and_then(|id64| id64.checked_sub(76_561_197_960_265_728))
+        .map(|id32| id32.to_string());
+
     let mut by_app: std::collections::HashMap<u64, i64> = std::collections::HashMap::new();
     for entry in entries.flatten() {
+        if let Some(ref target_dir) = target_account32 {
+            let folder_name = entry.file_name().to_string_lossy().to_string();
+            if folder_name != *target_dir {
+                continue;
+            }
+        }
         let cfg = entry.path().join("config").join("localconfig.vdf");
         let Ok(raw) = fs::read_to_string(&cfg) else {
             continue;
