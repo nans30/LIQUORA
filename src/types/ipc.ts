@@ -701,6 +701,132 @@ export interface AchievementImportReport {
   unmatchedGames: number;
 }
 
+export interface HeatmapDayCell {
+  date: string;
+  seconds: number;
+  sessionsCount: number;
+  level: number;
+}
+
+export interface MostPlayedGameItem {
+  gameId: string;
+  title: string;
+  platform: GamePlatform;
+  coverPath: string | null;
+  localPlaytimeSeconds: number;
+  platformPlaytimeSeconds: number;
+  totalPlaytimeSeconds: number;
+  sessionsCount: number;
+  lastPlayedAt: string | null;
+}
+
+export interface GenreStatItem {
+  genre: string;
+  gameCount: number;
+  playtimeSeconds: number;
+  sharePercent: number;
+}
+
+export interface MonthlyGamingReport {
+  monthKey: string;
+  monthLabel: string;
+  playtimeSeconds: number;
+  previousMonthSeconds: number;
+  deltaPercent: number | null;
+  sessionsCount: number;
+  uniqueGamesPlayed: number;
+  achievementsUnlocked: number;
+  activeDays: number;
+  topGameId: string | null;
+  topGameTitle: string | null;
+  topGameSeconds: number;
+  busiestDayDate: string | null;
+  busiestDaySeconds: number;
+}
+
+export interface GamingStatisticsOverview {
+  totalGames: number;
+  installedGames: number;
+  totalPlaytimeSeconds: number;
+  localPlaytimeSeconds: number;
+  platformPlaytimeSeconds: number;
+  totalAchievements: number;
+  unlockedAchievements: number;
+  completionRatePercent: number;
+  perfectGamesCount: number;
+  longestSessionSeconds: number;
+  longestSessionGameId: string | null;
+  longestSessionGameTitle: string | null;
+  longestSessionDate: string | null;
+  currentStreakDays: number;
+  bestStreakDays: number;
+  activeDaysLastYear: number;
+  heatmapDays: HeatmapDayCell[];
+  mostPlayedGames: MostPlayedGameItem[];
+  favoriteGenres: GenreStatItem[];
+  monthlyReport: MonthlyGamingReport;
+}
+
+export interface RewindTopGame {
+  gameId: string;
+  title: string;
+  platform: GamePlatform;
+  coverPath: string | null;
+  bannerPath: string | null;
+  playtimeSeconds: number;
+  sessionsCount: number;
+}
+
+export interface RewindMonthPoint {
+  month: number;
+  label: string;
+  playtimeSeconds: number;
+  sessionsCount: number;
+}
+
+export interface AnnualRewindReport {
+  year: number;
+  availableYears: number[];
+  totalPlaytimeSeconds: number;
+  totalSessions: number;
+  uniqueGamesPlayed: number;
+  newGamesAdded: number;
+  achievementsUnlocked: number;
+  xpEarned: number;
+  perfectGamesEarned: number;
+  activeDaysCount: number;
+  longestStreakDays: number;
+  longestSessionSeconds: number;
+  longestSessionGameTitle: string | null;
+  busiestMonthLabel: string | null;
+  busiestMonthSeconds: number;
+  topGame: RewindTopGame | null;
+  topGames: RewindTopGame[];
+  topGenres: GenreStatItem[];
+  rarestTrophy: AchievementRecord | null;
+  monthlyBreakdown: RewindMonthPoint[];
+  gamerArchetype: string;
+  archetypeSummary: string;
+}
+
+export interface PassportOverview {
+  profile: UserProfile;
+  xpIntoCurrentLevel: number;
+  xpForNextLevel: number;
+  totalGames: number;
+  totalPlaytimeSeconds: number;
+  unlockedAchievements: number;
+  totalAchievements: number;
+  completionRatePercent: number;
+  perfectGamesCount: number;
+  currentStreakDays: number;
+  bestStreakDays: number;
+  favoriteGenre: string | null;
+  showcasedTrophies: AchievementRecord[];
+  rareTrophies: AchievementRecord[];
+  favoriteGames: GameCardItem[];
+}
+
 export interface AppErrorPayload {
   code: string;
   message: string;

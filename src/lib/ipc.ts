@@ -10,6 +10,7 @@ import type {
   AchievementRecord,
   AchievementUnlockedEvent,
   ActiveSessionSnapshot,
+  AnnualRewindReport,
   AppBootstrap,
   ApplyManualMatchInput,
   AppSettings,
@@ -26,6 +27,7 @@ import type {
   GameDetail,
   GameMediaItem,
   GamePlatform,
+  GamingStatisticsOverview,
   HomeFeed,
   ImportCandidateInput,
   ImportPlatformGameInput,
@@ -40,6 +42,7 @@ import type {
   MetadataProvidersConfig,
   MetadataSearchCandidate,
   NewGameInput,
+  PassportOverview,
   PlatformDetectionReport,
   PlaySessionRecord,
   PlaytimeAnalytics,
@@ -1165,6 +1168,107 @@ export async function subscribeAchievementUnlocked(
   return listen<AchievementUnlockedEvent>("liquora://achievement-unlocked", (ev) => {
     handler(ev.payload);
   });
+}
+
+export async function getGamingStatisticsOverview(): Promise<GamingStatisticsOverview> {
+  if (!isTauriRuntime()) {
+    const now = new Date();
+    const monthKey = now.toISOString().slice(0, 7);
+    return {
+      totalGames: 0,
+      installedGames: 0,
+      totalPlaytimeSeconds: 0,
+      localPlaytimeSeconds: 0,
+      platformPlaytimeSeconds: 0,
+      totalAchievements: 0,
+      unlockedAchievements: 0,
+      completionRatePercent: 0,
+      perfectGamesCount: 0,
+      longestSessionSeconds: 0,
+      longestSessionGameId: null,
+      longestSessionGameTitle: null,
+      longestSessionDate: null,
+      currentStreakDays: 0,
+      bestStreakDays: 0,
+      activeDaysLastYear: 0,
+      heatmapDays: [],
+      mostPlayedGames: [],
+      favoriteGenres: [],
+      monthlyReport: {
+        monthKey,
+        monthLabel: now.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+        playtimeSeconds: 0,
+        previousMonthSeconds: 0,
+        deltaPercent: null,
+        sessionsCount: 0,
+        uniqueGamesPlayed: 0,
+        achievementsUnlocked: 0,
+        activeDays: 0,
+        topGameId: null,
+        topGameTitle: null,
+        topGameSeconds: 0,
+        busiestDayDate: null,
+        busiestDaySeconds: 0,
+      },
+    };
+  }
+  return invoke<GamingStatisticsOverview>("get_gaming_statistics_overview");
+}
+
+export async function getAnnualRewind(year?: number): Promise<AnnualRewindReport> {
+  if (!isTauriRuntime()) {
+    const yr = year ?? new Date().getFullYear();
+    return {
+      year: yr,
+      availableYears: [yr],
+      totalPlaytimeSeconds: 0,
+      totalSessions: 0,
+      uniqueGamesPlayed: 0,
+      newGamesAdded: 0,
+      achievementsUnlocked: 0,
+      xpEarned: 0,
+      perfectGamesEarned: 0,
+      activeDaysCount: 0,
+      longestStreakDays: 0,
+      longestSessionSeconds: 0,
+      longestSessionGameTitle: null,
+      busiestMonthLabel: null,
+      busiestMonthSeconds: 0,
+      topGame: null,
+      topGames: [],
+      topGenres: [],
+      rarestTrophy: null,
+      monthlyBreakdown: [],
+      gamerArchetype: "Fresh Flow",
+      archetypeSummary: "No local play sessions or trophies recorded for this year yet.",
+    };
+  }
+  return invoke<AnnualRewindReport>("get_annual_rewind", { year: year ?? null });
+}
+
+export async function getPassportOverview(): Promise<PassportOverview> {
+  if (!isTauriRuntime()) {
+    const profile = readLocalProfile();
+    const games = readLocalGames().map(detailToCard);
+    return {
+      profile,
+      xpIntoCurrentLevel: profile.xp % 500,
+      xpForNextLevel: 500,
+      totalGames: games.filter((g) => !g.isHidden).length,
+      totalPlaytimeSeconds: games.reduce((sum, g) => sum + g.totalPlaytimeSeconds, 0),
+      unlockedAchievements: 0,
+      totalAchievements: 0,
+      completionRatePercent: 0,
+      perfectGamesCount: 0,
+      currentStreakDays: 0,
+      bestStreakDays: 0,
+      favoriteGenre: null,
+      showcasedTrophies: [],
+      rareTrophies: [],
+      favoriteGames: games.filter((g) => g.isFavorite && !g.isHidden),
+    };
+  }
+  return invoke<PassportOverview>("get_passport_overview");
 }
 
 export async function minimizeWindow(): Promise<void> {
