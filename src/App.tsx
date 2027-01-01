@@ -51,6 +51,11 @@ const SettingsView = lazy(() =>
     default: m.SettingsView,
   })),
 );
+const VaultView = lazy(() =>
+  import("@/features/vault/VaultView").then((m) => ({
+    default: m.VaultView,
+  })),
+);
 import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
@@ -68,6 +73,7 @@ import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlaytimeStore } from "@/stores/playtimeStore";
 import { useStatsStore } from "@/stores/statsStore";
 import { useToastStore } from "@/stores/toastStore";
+import { useVaultStore } from "@/stores/vaultStore";
 import type { GameCardItem, GameDetail, NavSection } from "@/types/ipc";
 
 export function App() {
@@ -195,6 +201,16 @@ export function App() {
   const loadRewind = useStatsStore((s) => s.loadRewind);
   const loadPassport = useStatsStore((s) => s.loadPassport);
 
+  const vaultOverview = useVaultStore((s) => s.overview);
+  const vaultLoading = useVaultStore((s) => s.loading);
+  const vaultError = useVaultStore((s) => s.error);
+  const loadVault = useVaultStore((s) => s.loadOverview);
+  const setVaultSaveDir = useVaultStore((s) => s.setSaveDir);
+  const createVaultBackup = useVaultStore((s) => s.createBackup);
+  const verifyVaultBackup = useVaultStore((s) => s.verifyBackup);
+  const restoreVaultBackup = useVaultStore((s) => s.restoreBackup);
+  const deleteVaultBackup = useVaultStore((s) => s.deleteBackup);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
@@ -237,6 +253,7 @@ export function App() {
       loadStatistics(),
       loadRewind(),
       loadPassport(),
+      loadVault(),
     ]);
     void checkBootRecovery().then((report) => {
       if (report.recoveredCount > 0) {
@@ -263,6 +280,7 @@ export function App() {
     loadStatistics,
     loadRewind,
     loadPassport,
+    loadVault,
     checkBootRecovery,
     pushToast,
   ]);
@@ -342,6 +360,11 @@ export function App() {
         });
       } else if (payload.kind === "session_ended") {
         void scanLocalAchPlugins(payload.gameId);
+        if (useAppStore.getState().bootstrap?.settings.autoBackupSaves) {
+          void createVaultBackup(payload.gameId, "Auto backup after session").catch(() => {
+            // Silently ignore games without a configured save directory
+          });
+        }
         pushToast({
           kind: payload.crashed ? "error" : "success",
           title: payload.crashed
@@ -419,6 +442,7 @@ export function App() {
     loadStatistics,
     loadRewind,
     loadPassport,
+    createVaultBackup,
     scanLocalAchPlugins,
     loadHome,
     loadLibrary,
@@ -455,6 +479,8 @@ export function App() {
       void Promise.all([loadAnalytics(), loadStatistics(), loadRewind()]);
     } else if (section === "profile") {
       void loadPassport();
+    } else if (section === "vault") {
+      void loadVault();
     }
     setActiveSection(section);
   };
@@ -729,6 +755,22 @@ export function App() {
                         setManualMatchTarget({ id: g.id, title: g.title })
                       }
                       onQueueMetadata={(g) => void handleQueueMetadata(g)}
+                      onQuickBackupSave={async (g) => {
+                        try {
+                          const rec = await createVaultBackup(g.id, "Quick Game Details Backup");
+                          pushToast({
+                            kind: "success",
+                            title: `Save backed up for ${g.title}`,
+                            description: `SHA-256 ${rec.sha256.slice(0, 12)}...`,
+                          });
+                        } catch (err) {
+                          pushToast({
+                            kind: "error",
+                            title: "Save backup failed",
+                            description: extractErrorMessage(err),
+                          });
+                        }
+                      }}
                       onSyncSteamAchievements={async (gid, force) => {
                         const rep = await syncSteamAch(gid, force);
                         await Promise.all([
@@ -846,6 +888,41 @@ export function App() {
                         );
                       }}
                     />
+                  ) : activeSection === "vault" ? (
+                    <VaultView
+                      overview={vaultOverview}
+                      autoBackupEnabled={bootstrap.settings.autoBackupSaves}
+                      loading={vaultLoading}
+                      error={vaultError}
+                      onRefresh={() => void loadVault()}
+                      onSetSaveDir={async (gid, dir) => {
+                        await setVaultSaveDir(gid, dir);
+                        if (selectedGameDetail?.id === gid) {
+                          await openGameDetail(gid);
+                        }
+                      }}
+                      onCreateBackup={createVaultBackup}
+                      onVerifyBackup={verifyVaultBackup}
+                      onRestoreBackup={restoreVaultBackup}
+                      onDeleteBackup={deleteVaultBackup}
+                      onLibraryImported={async () => {
+                        await Promise.all([
+                          loadHome(),
+                          loadLibrary(),
+                          loadCollections(),
+                          loadScanDirectories(),
+                          loadEmulatorProfiles(),
+                          loadAchievementsOverview(),
+                          loadAchievementsList(),
+                          loadStatistics(),
+                          loadRewind(),
+                          loadPassport(),
+                          loadVault(),
+                          refreshBootstrapQuiet(),
+                        ]);
+                      }}
+                      onOpenGame={handleOpenGame}
+                    />
                   ) : activeSection === "downloads" ? (
                     <DownloadsView
                       overview={downloadsOverview}
@@ -908,6 +985,10 @@ export function App() {
                       }}
                       onDeleteEmulatorProfile={removeEmulatorProfile}
                       onOpenPlatformSync={() => setPlatformSyncOpen(true)}
+                      onOpenVault={() => {
+                        void loadVault();
+                        setActiveSection("vault");
+                      }}
                       onPlaytimeSynced={async () => {
                         await Promise.all([loadLibrary(), loadHome(), loadAnalytics()]);
                       }}

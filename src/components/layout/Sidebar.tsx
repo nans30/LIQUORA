@@ -12,6 +12,7 @@ import {
   SettingsIcon,
   SidebarToggleIcon,
   TrophyIcon,
+  VaultIcon,
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
 import { resolveMediaSrc } from "@/lib/ipc";
@@ -60,6 +61,7 @@ export function Sidebar({
       icon: <TrophyIcon className="w-4 h-4 shrink-0" />,
     },
     { id: "playtime", label: dict.nav.playtime, icon: <PulseIcon className="w-4 h-4 shrink-0" /> },
+    { id: "vault", label: dict.nav.vault, icon: <VaultIcon className="w-4 h-4 shrink-0" /> },
     {
       id: "downloads",
       label: dict.nav.downloads,

@@ -10,6 +10,7 @@ export interface Dictionary {
     library: string;
     achievements: string;
     playtime: string;
+    vault: string;
     downloads: string;
     profile: string;
     designSystem: string;
@@ -133,6 +134,8 @@ export interface Dictionary {
     achievementSoundDesc: string;
     inkMemoryLabel: string;
     inkMemoryDesc: string;
+    autoBackupSavesLabel: string;
+    autoBackupSavesDesc: string;
     backgroundTrackingLabel: string;
     backgroundTrackingDesc: string;
     autoStartLabel: string;
@@ -162,6 +165,7 @@ const EN: Dictionary = {
     library: "Library",
     achievements: "INK Trophy",
     playtime: "INK Pulse",
+    vault: "INK Vault",
     downloads: "Downloads",
     profile: "INK Passport",
     designSystem: "Design System",
@@ -288,6 +292,8 @@ const EN: Dictionary = {
     achievementSoundDesc: "Play a crisp synthesized chime when an INK Trophy unlocks.",
     inkMemoryLabel: "INK Memory Auto-Capture",
     inkMemoryDesc: "Automatically save a PNG screenshot when a local INK Trophy unlocks.",
+    autoBackupSavesLabel: "INK Vault Auto-Backup",
+    autoBackupSavesDesc: "Automatically compress a save game backup when a tracked session ends.",
     backgroundTrackingLabel: "Background Playtime Tracking",
     backgroundTrackingDesc: "Store background tracking preference for games launched outside LIQUORA (Phase 4).",
     autoStartLabel: "Start with Windows",
@@ -317,6 +323,7 @@ const ID: Dictionary = {
     library: "Perpustakaan",
     achievements: "INK Trophy",
     playtime: "INK Pulse",
+    vault: "INK Vault",
     downloads: "Unduhan",
     profile: "INK Passport",
     designSystem: "Sistem Desain",
@@ -443,6 +450,8 @@ const ID: Dictionary = {
     achievementSoundDesc: "Putar suara sintesis ringkas saat INK Trophy terbuka.",
     inkMemoryLabel: "Tangkap Otomatis INK Memory",
     inkMemoryDesc: "Simpan screenshot PNG otomatis setiap kali INK Trophy lokal terbuka.",
+    autoBackupSavesLabel: "Backup Save Otomatis INK Vault",
+    autoBackupSavesDesc: "Kompres cadangan save game otomatis setiap kali sesi bermain berakhir.",
     backgroundTrackingLabel: "Pelacakan Playtime Latar Belakang",
     backgroundTrackingDesc: "Simpan preferensi pemantauan proses game yang dibuka di luar LIQUORA (Phase 4).",
     autoStartLabel: "Jalankan Saat Windows Menyala",

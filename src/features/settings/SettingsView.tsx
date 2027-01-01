@@ -1,4 +1,4 @@
-import { TrophyIcon } from "@/components/icons/LiquoraIcons";
+import { TrophyIcon, VaultIcon } from "@/components/icons/LiquoraIcons";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, ToggleSwitch } from "@/components/ui/FormControls";
@@ -37,6 +37,7 @@ interface SettingsViewProps {
   onCreateEmulatorProfile: (input: CreateEmulatorProfileInput) => Promise<void>;
   onDeleteEmulatorProfile: (id: string) => Promise<void>;
   onOpenPlatformSync: () => void;
+  onOpenVault?: () => void;
   onPlaytimeSynced: () => Promise<void>;
 }
 
@@ -53,6 +54,7 @@ export function SettingsView({
   onCreateEmulatorProfile,
   onDeleteEmulatorProfile,
   onOpenPlatformSync,
+  onOpenVault,
   onPlaytimeSynced,
 }: SettingsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
@@ -149,6 +151,13 @@ export function SettingsView({
             onChange={(v) => void onUpdateSetting("inkMemoryEnabled", v)}
           />
           <ToggleSwitch
+            id="setting-auto-backup-saves"
+            label={dict.settings.autoBackupSavesLabel}
+            description={dict.settings.autoBackupSavesDesc}
+            checked={settings.autoBackupSaves}
+            onChange={(v) => void onUpdateSetting("autoBackupSaves", v)}
+          />
+          <ToggleSwitch
             id="setting-background-tracking"
             label={dict.settings.backgroundTrackingLabel}
             description={dict.settings.backgroundTrackingDesc}
@@ -193,11 +202,23 @@ export function SettingsView({
       />
 
       <Surface variant="recessed" padding="lg" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-[#F5F5F5]">
             {dict.settings.storageTitle}
           </h2>
-          <StatusBadge tone="cyan">{health.journalMode}</StatusBadge>
+          <div className="flex items-center gap-2">
+            {onOpenVault ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<VaultIcon className="w-3.5 h-3.5" />}
+                onClick={onOpenVault}
+              >
+                Open INK Vault
+              </Button>
+            ) : null}
+            <StatusBadge tone="cyan">{health.journalMode}</StatusBadge>
+          </div>
         </div>
         <dl className="space-y-2 text-xs font-mono">
           <div className="flex flex-col sm:flex-row sm:justify-between gap-1">

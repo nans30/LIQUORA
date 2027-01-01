@@ -55,6 +55,15 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
+export function VaultIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M10 2.8l6.2 2.4v4.6c0 3.7-2.6 6.2-6.2 7.4-3.6-1.2-6.2-3.7-6.2-7.4V5.2L10 2.8z" />
+      <circle cx="10" cy="9.5" r="2" />
+    </BaseIcon>
+  );
+}
+
 export function CollectionIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>

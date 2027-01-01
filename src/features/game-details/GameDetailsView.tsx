@@ -12,6 +12,7 @@ import {
   StarIcon,
   TrashIcon,
   TrophyIcon,
+  VaultIcon,
 } from "@/components/icons/LiquoraIcons";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -77,6 +78,7 @@ interface GameDetailsViewProps {
   onOpenCollections: () => void;
   onOpenManualMatch?: (game: GameDetail) => void;
   onQueueMetadata?: (game: GameDetail) => void;
+  onQuickBackupSave?: (game: GameDetail) => Promise<void>;
   onSyncSteamAchievements?: (
     gameId: string,
     forceRefresh?: boolean,
@@ -115,6 +117,7 @@ export function GameDetailsView({
   onOpenCollections,
   onOpenManualMatch,
   onQueueMetadata,
+  onQuickBackupSave,
   onSyncSteamAchievements,
   onScanLocalAchievements,
   onCreateLocalAchievement,
@@ -252,6 +255,16 @@ export function GameDetailsView({
               onClick={() => onQueueMetadata(game)}
             >
               Fetch Metadata
+            </Button>
+          ) : null}
+          {onQuickBackupSave && game.saveGameDir ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<VaultIcon className="w-3.5 h-3.5" />}
+              onClick={() => void onQuickBackupSave(game)}
+            >
+              Backup Save
             </Button>
           ) : null}
           <Button
