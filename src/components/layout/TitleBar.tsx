@@ -3,6 +3,7 @@ import wordmarkLight from "@/assets/brand/liquora-wordmark-light.png";
 import {
   CloseIcon,
   FullscreenIcon,
+  GamepadIcon,
   MaximizeIcon,
   MinimizeIcon,
   RestoreIcon,
@@ -26,7 +27,9 @@ interface TitleBarProps {
   journalMode: string;
   schemaVersion: number;
   activeSessions?: ActiveSessionSnapshot[];
+  controllerConnected?: boolean;
   onOpenPlaytime?: () => void;
+  onToggleBigPicture?: () => void;
 }
 
 export function TitleBar({
@@ -34,7 +37,9 @@ export function TitleBar({
   journalMode,
   schemaVersion,
   activeSessions = [],
+  controllerConnected = false,
   onOpenPlaytime,
+  onToggleBigPicture,
 }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -104,6 +109,24 @@ export function TitleBar({
       ) : null}
 
       <div className="flex items-center h-full shrink-0">
+        {onToggleBigPicture ? (
+          <button
+            type="button"
+            aria-label={dict.titlebar.bigPicture}
+            title={dict.titlebar.bigPicture}
+            onClick={onToggleBigPicture}
+            className="relative h-full w-11 flex items-center justify-center text-[#92929D] hover:text-[var(--accent-cyan)] hover:bg-white/[0.06] transition-colors"
+          >
+            <GamepadIcon className="w-4 h-4" />
+            {controllerConnected ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-cyan)]"
+              />
+            ) : null}
+          </button>
+        ) : null}
+
         <button
           type="button"
           aria-label={dict.titlebar.fullscreen}

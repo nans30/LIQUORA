@@ -1,14 +1,16 @@
-import { TrophyIcon, VaultIcon } from "@/components/icons/LiquoraIcons";
+import { TrophyIcon, VaultIcon, WorkshopIcon } from "@/components/icons/LiquoraIcons";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, ToggleSwitch } from "@/components/ui/FormControls";
 import { Surface } from "@/components/ui/Surface";
-import { formatBytes } from "@/lib/format";
+import { extractErrorMessage, formatBytes } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n";
+import { hideWindowToTray, isTauriRuntime } from "@/lib/ipc";
 import { useToastStore } from "@/stores/toastStore";
 import type {
   AppSettings,
   CreateEmulatorProfileInput,
+  DesktopIntegrationStatus,
   EmulatorProfile,
   GamePlatform,
   LanguageCode,
@@ -27,6 +29,7 @@ interface SettingsViewProps {
   health: SystemHealth;
   scanDirectories: ScanDirectory[];
   emulatorProfiles: EmulatorProfile[];
+  desktopStatus?: DesktopIntegrationStatus | null;
   onUpdateSetting: <K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K],
@@ -38,6 +41,7 @@ interface SettingsViewProps {
   onDeleteEmulatorProfile: (id: string) => Promise<void>;
   onOpenPlatformSync: () => void;
   onOpenVault?: () => void;
+  onOpenWorkshop?: () => void;
   onPlaytimeSynced: () => Promise<void>;
 }
 
@@ -47,6 +51,7 @@ export function SettingsView({
   health,
   scanDirectories,
   emulatorProfiles,
+  desktopStatus,
   onUpdateSetting,
   onAddScanDirectory,
   onToggleScanDirectory,
@@ -55,6 +60,7 @@ export function SettingsView({
   onDeleteEmulatorProfile,
   onOpenPlatformSync,
   onOpenVault,
+  onOpenWorkshop,
   onPlaytimeSynced,
 }: SettingsViewProps) {
   const pushToast = useToastStore((s) => s.pushToast);
@@ -172,6 +178,20 @@ export function SettingsView({
             onChange={(v) => void onUpdateSetting("autoStartWindows", v)}
           />
           <ToggleSwitch
+            id="setting-minimize-to-tray"
+            label={dict.settings.minimizeToTrayLabel}
+            description={dict.settings.minimizeToTrayDesc}
+            checked={settings.minimizeToTray}
+            onChange={(v) => void onUpdateSetting("minimizeToTray", v)}
+          />
+          <ToggleSwitch
+            id="setting-discord-rpc"
+            label={dict.settings.discordRpcLabel}
+            description={dict.settings.discordRpcDesc}
+            checked={settings.discordRpcEnabled}
+            onChange={(v) => void onUpdateSetting("discordRpcEnabled", v)}
+          />
+          <ToggleSwitch
             id="setting-portable"
             label={dict.settings.portableModeLabel}
             description={dict.settings.portableModeDesc}
@@ -179,6 +199,80 @@ export function SettingsView({
             onChange={(v) => void onUpdateSetting("portableMode", v)}
           />
         </div>
+      </Surface>
+
+      <Surface variant="card" padding="lg" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-[#F5F5F5]">
+              Desktop Power & Customization
+            </h2>
+            <p className="text-xs text-[#92929D]">
+              Native System Tray, Windows startup registry, Portable Mode marker, and Discord local IPC.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenWorkshop ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<WorkshopIcon className="w-3.5 h-3.5" />}
+                onClick={onOpenWorkshop}
+              >
+                Open INK Workshop
+              </Button>
+            ) : null}
+            {isTauriRuntime() ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  void hideWindowToTray().catch((err) => {
+                    pushToast({
+                      kind: "error",
+                      title: "Unable to hide to tray",
+                      description: extractErrorMessage(err),
+                    });
+                  });
+                }}
+              >
+                Minimize to Tray
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono pt-1">
+          <div className="rounded-[6px] bg-[#121216] border border-white/[0.06] p-3 space-y-1">
+            <dt className="text-[#92929D]">System Tray</dt>
+            <dd className="text-[#F5F5F5]">
+              {desktopStatus?.trayActive ? "Active in OS notification area" : "Desktop runtime only"}
+            </dd>
+          </div>
+          <div className="rounded-[6px] bg-[#121216] border border-white/[0.06] p-3 space-y-1">
+            <dt className="text-[#92929D]">Discord Rich Presence</dt>
+            <dd className="text-[#F5F5F5]">
+              {desktopStatus?.discordConnected
+                ? "Connected via local Discord IPC"
+                : settings.discordRpcEnabled
+                  ? "Enabled (waiting for local Discord client)"
+                  : "Disabled (opt-in)"}
+            </dd>
+          </div>
+          <div className="rounded-[6px] bg-[#121216] border border-white/[0.06] p-3 space-y-1">
+            <dt className="text-[#92929D]">Windows Auto-Start</dt>
+            <dd className="text-[#F5F5F5]">
+              {desktopStatus?.autoStartEnabled ? "Registered in HKCU Run" : "Not registered"}
+            </dd>
+          </div>
+          <div className="rounded-[6px] bg-[#121216] border border-white/[0.06] p-3 space-y-1">
+            <dt className="text-[#92929D]">Portable Storage</dt>
+            <dd className="text-[#F5F5F5] break-all">
+              {desktopStatus?.portableActive
+                ? `Active (${desktopStatus.portableFlagPath})`
+                : "Standard AppData"}
+            </dd>
+          </div>
+        </dl>
       </Surface>
 
       <IntegrationsPanel

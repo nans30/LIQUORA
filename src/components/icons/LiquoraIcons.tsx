@@ -304,6 +304,26 @@ export function AlertIcon(props: IconProps) {
   );
 }
 
+export function WorkshopIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M10 2.6l6.4 3.7v7.4L10 17.4l-6.4-3.7V6.3L10 2.6z" />
+      <path d="M3.6 6.3L10 10l6.4-3.7M10 10v7.4" />
+    </BaseIcon>
+  );
+}
+
+export function GamepadIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4.2 6.5h11.6l1.7 7.2a2.2 2.2 0 0 1-3.6 2.1l-1.9-1.6H8l-1.9 1.6a2.2 2.2 0 0 1-3.6-2.1l1.7-7.2z" />
+      <path d="M6.5 10h2.6M7.8 8.7v2.6" />
+      <circle cx="13.2" cy="9.4" r="0.7" fill="currentColor" stroke="none" />
+      <circle cx="14.6" cy="10.8" r="0.7" fill="currentColor" stroke="none" />
+    </BaseIcon>
+  );
+}
+
 export function InkoEyeMark(props: IconProps) {
   return (
     <svg

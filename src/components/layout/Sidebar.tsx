@@ -13,6 +13,7 @@ import {
   SidebarToggleIcon,
   TrophyIcon,
   VaultIcon,
+  WorkshopIcon,
 } from "@/components/icons/LiquoraIcons";
 import type { Dictionary } from "@/lib/i18n";
 import { resolveMediaSrc } from "@/lib/ipc";
@@ -63,6 +64,11 @@ export function Sidebar({
     { id: "playtime", label: dict.nav.playtime, icon: <PulseIcon className="w-4 h-4 shrink-0" /> },
     { id: "vault", label: dict.nav.vault, icon: <VaultIcon className="w-4 h-4 shrink-0" /> },
     {
+      id: "workshop",
+      label: dict.nav.workshop,
+      icon: <WorkshopIcon className="w-4 h-4 shrink-0" />,
+    },
+    {
       id: "downloads",
       label: dict.nav.downloads,
       icon: <DownloadIcon className="w-4 h-4 shrink-0" />,
@@ -109,10 +115,10 @@ export function Sidebar({
         {active ? (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-[2px] bg-[#00E5FF]"
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-[2px] bg-[var(--accent-cyan)]"
           />
         ) : null}
-        <span className={active ? "text-[#00E5FF]" : ""}>{item.icon}</span>
+        <span className={active ? "text-[var(--accent-cyan)]" : ""}>{item.icon}</span>
         {!collapsed ? <span className="text-sm truncate flex-1 text-left">{item.label}</span> : null}
         {!collapsed && item.badge ? (
           <span className="px-1.5 py-0.5 rounded-[4px] bg-[#00E5FF]/15 border border-[#00E5FF]/40 font-mono text-[10px] font-semibold text-[#00E5FF] tabular-nums">
@@ -132,7 +138,7 @@ export function Sidebar({
   return (
     <aside
       aria-label="Primary navigation"
-      className={`relative z-20 shrink-0 h-full bg-[#121216]/95 border-r border-white/[0.07] flex flex-col justify-between transition-[width] duration-200 ease-out ${
+      className={`relative z-20 shrink-0 h-full bg-[var(--bg-secondary)]/95 border-r border-white/[0.07] flex flex-col justify-between transition-[width] duration-200 ease-out ${
         collapsed ? "w-[68px]" : "w-[232px]"
       }`}
     >

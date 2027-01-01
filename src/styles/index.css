@@ -111,6 +111,7 @@
 /* Liquid Glass surface strictly capped to floating chrome: titlebar, modals, menus, toasts (R-10) */
 .liquid-glass {
   background: rgba(18, 18, 22, 0.78);
+  background: color-mix(in srgb, var(--bg-secondary) 82%, transparent);
   backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
   border: 1px solid rgba(245, 245, 245, 0.1);

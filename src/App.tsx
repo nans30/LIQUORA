@@ -56,15 +56,28 @@ const VaultView = lazy(() =>
     default: m.VaultView,
   })),
 );
+const WorkshopView = lazy(() =>
+  import("@/features/workshop/WorkshopView").then((m) => ({
+    default: m.WorkshopView,
+  })),
+);
+const BigPictureOverlay = lazy(() =>
+  import("@/features/big-picture/BigPictureOverlay").then((m) => ({
+    default: m.BigPictureOverlay,
+  })),
+);
+import { useGamepadNavigation, type GamepadAction } from "@/hooks/useGamepadNavigation";
 import { extractErrorMessage, formatPlaytime } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import {
   subscribeAchievementUnlocked,
+  subscribeBigPictureToggle,
   subscribeDownloadsUpdated,
   subscribeDragDrop,
   subscribePlaytimeUpdated,
   subscribeScanDirChanged,
   toggleFullscreenWindow,
+  updateDiscordPresence,
 } from "@/lib/ipc";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { useAppStore } from "@/stores/appStore";
@@ -74,7 +87,20 @@ import { usePlaytimeStore } from "@/stores/playtimeStore";
 import { useStatsStore } from "@/stores/statsStore";
 import { useToastStore } from "@/stores/toastStore";
 import { useVaultStore } from "@/stores/vaultStore";
+import { useWorkshopStore } from "@/stores/workshopStore";
 import type { GameCardItem, GameDetail, NavSection } from "@/types/ipc";
+
+const GAMEPAD_SECTIONS: NavSection[] = [
+  "home",
+  "library",
+  "achievements",
+  "playtime",
+  "vault",
+  "workshop",
+  "downloads",
+  "profile",
+  "settings",
+];
 
 export function App() {
   const bootstrap = useAppStore((s) => s.bootstrap);
@@ -211,9 +237,23 @@ export function App() {
   const restoreVaultBackup = useVaultStore((s) => s.restoreBackup);
   const deleteVaultBackup = useVaultStore((s) => s.deleteBackup);
 
+  const workshopOverview = useWorkshopStore((s) => s.workshop);
+  const inkHuntOverview = useWorkshopStore((s) => s.hunt);
+  const desktopStatus = useWorkshopStore((s) => s.desktopStatus);
+  const workshopLoading = useWorkshopStore((s) => s.loading);
+  const workshopError = useWorkshopStore((s) => s.error);
+  const loadWorkshop = useWorkshopStore((s) => s.loadWorkshop);
+  const loadHunt = useWorkshopStore((s) => s.loadHunt);
+  const loadDesktopStatus = useWorkshopStore((s) => s.loadDesktopStatus);
+  const activateTheme = useWorkshopStore((s) => s.activateTheme);
+  const installTheme = useWorkshopStore((s) => s.installTheme);
+  const removeTheme = useWorkshopStore((s) => s.removeTheme);
+  const claimChallenge = useWorkshopStore((s) => s.claimChallenge);
+
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [addGameOpen, setAddGameOpen] = useState(false);
+  const [bigPictureOpen, setBigPictureOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [platformSyncOpen, setPlatformSyncOpen] = useState(false);
   const [scannerInitialDir, setScannerInitialDir] = useState<string | null>(null);
@@ -254,6 +294,9 @@ export function App() {
       loadRewind(),
       loadPassport(),
       loadVault(),
+      loadWorkshop(),
+      loadHunt(),
+      loadDesktopStatus(),
     ]);
     void checkBootRecovery().then((report) => {
       if (report.recoveredCount > 0) {
@@ -281,6 +324,9 @@ export function App() {
     loadRewind,
     loadPassport,
     loadVault,
+    loadWorkshop,
+    loadHunt,
+    loadDesktopStatus,
     checkBootRecovery,
     pushToast,
   ]);
@@ -292,6 +338,7 @@ export function App() {
     let disposePlaytime: (() => void) | null = null;
     let disposeDownloads: (() => void) | null = null;
     let disposeAchievements: (() => void) | null = null;
+    let disposeBigPicture: (() => void) | null = null;
 
     void subscribeDragDrop({
       onEnter: () => setDragActive(true),
@@ -353,6 +400,9 @@ export function App() {
       }
 
       if (payload.kind === "session_started") {
+        void updateDiscordPresence(payload.gameTitle, "Playing via LIQUORA").then(() => {
+          void loadDesktopStatus();
+        });
         pushToast({
           kind: "info",
           title: `Tracking ${payload.gameTitle}`,
@@ -360,10 +410,16 @@ export function App() {
         });
       } else if (payload.kind === "session_ended") {
         void scanLocalAchPlugins(payload.gameId);
+        void loadHunt();
+        void updateDiscordPresence(null, "Browsing Library").then(() => {
+          void loadDesktopStatus();
+        });
         if (useAppStore.getState().bootstrap?.settings.autoBackupSaves) {
-          void createVaultBackup(payload.gameId, "Auto backup after session").catch(() => {
-            // Silently ignore games without a configured save directory
-          });
+          void createVaultBackup(payload.gameId, "Auto backup after session")
+            .then(() => void loadHunt())
+            .catch(() => {
+              // Silently ignore games without a configured save directory
+            });
         }
         pushToast({
           kind: payload.crashed ? "error" : "success",
@@ -408,6 +464,7 @@ export function App() {
         loadStatistics(),
         loadRewind(),
         loadPassport(),
+        loadHunt(),
         loadHome(),
         loadLibrary(),
         refreshBootstrapQuiet(),
@@ -420,12 +477,19 @@ export function App() {
       disposeAchievements = fn;
     });
 
+    void subscribeBigPictureToggle(() => {
+      setBigPictureOpen((prev) => !prev);
+    }).then((fn) => {
+      disposeBigPicture = fn;
+    });
+
     return () => {
       disposeDrag?.();
       disposeWatch?.();
       disposePlaytime?.();
       disposeDownloads?.();
       disposeAchievements?.();
+      disposeBigPicture?.();
     };
   }, [
     bootstrapped,
@@ -442,6 +506,8 @@ export function App() {
     loadStatistics,
     loadRewind,
     loadPassport,
+    loadHunt,
+    loadDesktopStatus,
     createVaultBackup,
     scanLocalAchPlugins,
     loadHome,
@@ -451,9 +517,64 @@ export function App() {
     selectedGameDetail?.id,
   ]);
 
+  const handleGamepadAction = (action: GamepadAction) => {
+    if (action === "toggle-big-picture") {
+      setBigPictureOpen((prev) => !prev);
+      return;
+    }
+    if (bigPictureOpen) {
+      window.dispatchEvent(new CustomEvent("liquora-bp-action", { detail: action }));
+      return;
+    }
+    if (action === "prev-tab" || action === "next-tab") {
+      const idx = GAMEPAD_SECTIONS.indexOf(activeSection);
+      const safeIdx = idx === -1 ? 0 : idx;
+      const delta = action === "next-tab" ? 1 : -1;
+      const next =
+        GAMEPAD_SECTIONS[(safeIdx + delta + GAMEPAD_SECTIONS.length) % GAMEPAD_SECTIONS.length];
+      setActiveSection(next);
+      return;
+    }
+    if (action === "back" && activeSection === "game-details") {
+      setActiveSection("library");
+      return;
+    }
+    if (action === "confirm") {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== document.body) {
+        active.click();
+      }
+      return;
+    }
+    if (action === "left" || action === "right" || action === "up" || action === "down") {
+      const focusables = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "main button:not(:disabled), main a[href], main [tabindex='0']",
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const currentIdx = focusables.indexOf(document.activeElement as HTMLElement);
+      const step = action === "right" || action === "down" ? 1 : -1;
+      const nextIdx =
+        currentIdx === -1
+          ? 0
+          : (currentIdx + step + focusables.length) % focusables.length;
+      focusables[nextIdx]?.focus();
+    }
+  };
+
+  const { connectedCount: gamepadCount, controllerName } = useGamepadNavigation({
+    onAction: handleGamepadAction,
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setBigPictureOpen((prev) => !prev);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         if (bootstrap) {
           void setSetting("sidebarCollapsed", !bootstrap.settings.sidebarCollapsed);
@@ -481,6 +602,10 @@ export function App() {
       void loadPassport();
     } else if (section === "vault") {
       void loadVault();
+    } else if (section === "workshop") {
+      void Promise.all([loadWorkshop(), loadHunt()]);
+    } else if (section === "settings") {
+      void loadDesktopStatus();
     }
     setActiveSection(section);
   };
@@ -537,7 +662,7 @@ export function App() {
   const reducedMotion = bootstrap?.settings.reducedMotion ?? false;
 
   return (
-    <div className="relative h-screen w-screen flex flex-col bg-[#0A0A0C] text-[#F5F5F5] liquora-grain overflow-hidden">
+    <div className="relative h-screen w-screen flex flex-col bg-[var(--bg-main)] text-[var(--text-primary)] liquora-grain overflow-hidden">
       <DynamicBackdrop imagePath={ambientBackdropSrc} />
 
       <TitleBar
@@ -545,10 +670,12 @@ export function App() {
         journalMode={bootstrap?.health.journalMode ?? ""}
         schemaVersion={bootstrap?.health.schemaVersion ?? 1}
         activeSessions={activeSessions}
+        controllerConnected={gamepadCount > 0}
         onOpenPlaytime={() => {
           void loadAnalytics();
           setActiveSection("playtime");
         }}
+        onToggleBigPicture={() => setBigPictureOpen((prev) => !prev)}
       />
 
       <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
@@ -901,7 +1028,11 @@ export function App() {
                           await openGameDetail(gid);
                         }
                       }}
-                      onCreateBackup={createVaultBackup}
+                      onCreateBackup={async (gid, label) => {
+                        const rec = await createVaultBackup(gid, label);
+                        void loadHunt();
+                        return rec;
+                      }}
                       onVerifyBackup={verifyVaultBackup}
                       onRestoreBackup={restoreVaultBackup}
                       onDeleteBackup={deleteVaultBackup}
@@ -922,6 +1053,25 @@ export function App() {
                         ]);
                       }}
                       onOpenGame={handleOpenGame}
+                    />
+                  ) : activeSection === "workshop" ? (
+                    <WorkshopView
+                      workshop={workshopOverview}
+                      hunt={inkHuntOverview}
+                      loading={workshopLoading}
+                      error={workshopError}
+                      onRefresh={() => {
+                        void Promise.all([loadWorkshop(), loadHunt()]);
+                      }}
+                      onActivateTheme={activateTheme}
+                      onInstallTheme={installTheme}
+                      onDeleteTheme={removeTheme}
+                      onClaimChallenge={async (challengeId) => {
+                        const updated = await claimChallenge(challengeId);
+                        await Promise.all([loadPassport(), refreshBootstrapQuiet()]);
+                        return updated;
+                      }}
+                      onOpenTrophyPlugins={() => setActiveSection("achievements")}
                     />
                   ) : activeSection === "downloads" ? (
                     <DownloadsView
@@ -974,7 +1124,18 @@ export function App() {
                       health={bootstrap.health}
                       scanDirectories={scanDirectories}
                       emulatorProfiles={emulatorProfiles}
-                      onUpdateSetting={setSetting}
+                      desktopStatus={desktopStatus}
+                      onUpdateSetting={async (key, value) => {
+                        await setSetting(key, value);
+                        if (
+                          key === "autoStartWindows" ||
+                          key === "portableMode" ||
+                          key === "minimizeToTray" ||
+                          key === "discordRpcEnabled"
+                        ) {
+                          void loadDesktopStatus();
+                        }
+                      }}
                       onAddScanDirectory={async (path, hint, recursive) => {
                         await addScanDir(path, hint, recursive);
                       }}
@@ -988,6 +1149,10 @@ export function App() {
                       onOpenVault={() => {
                         void loadVault();
                         setActiveSection("vault");
+                      }}
+                      onOpenWorkshop={() => {
+                        void Promise.all([loadWorkshop(), loadHunt()]);
+                        setActiveSection("workshop");
                       }}
                       onPlaytimeSynced={async () => {
                         await Promise.all([loadLibrary(), loadHome(), loadAnalytics()]);
@@ -1110,6 +1275,20 @@ export function App() {
         position={bootstrap?.settings.notificationPosition ?? "bottom-right"}
         reducedMotion={reducedMotion}
       />
+
+      <Suspense fallback={null}>
+        <BigPictureOverlay
+          open={bigPictureOpen}
+          games={games}
+          controllerName={controllerName}
+          onClose={() => setBigPictureOpen(false)}
+          onLaunch={(g) => void handleLaunchGame(g)}
+          onOpenDetails={(id) => {
+            setBigPictureOpen(false);
+            handleOpenGame(id);
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

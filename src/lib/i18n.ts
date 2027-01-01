@@ -11,6 +11,7 @@ export interface Dictionary {
     achievements: string;
     playtime: string;
     vault: string;
+    workshop: string;
     downloads: string;
     profile: string;
     designSystem: string;
@@ -23,6 +24,7 @@ export interface Dictionary {
   titlebar: {
     dbConnected: string;
     previewMode: string;
+    bigPicture: string;
     fullscreen: string;
     minimize: string;
     maximize: string;
@@ -140,6 +142,10 @@ export interface Dictionary {
     backgroundTrackingDesc: string;
     autoStartLabel: string;
     autoStartDesc: string;
+    minimizeToTrayLabel: string;
+    minimizeToTrayDesc: string;
+    discordRpcLabel: string;
+    discordRpcDesc: string;
     portableModeLabel: string;
     portableModeDesc: string;
     testToastButton: string;
@@ -166,6 +172,7 @@ const EN: Dictionary = {
     achievements: "INK Trophy",
     playtime: "INK Pulse",
     vault: "INK Vault",
+    workshop: "INK Workshop",
     downloads: "Downloads",
     profile: "INK Passport",
     designSystem: "Design System",
@@ -178,6 +185,7 @@ const EN: Dictionary = {
   titlebar: {
     dbConnected: "SQLite WAL",
     previewMode: "Preview",
+    bigPicture: "Big Picture Mode (Ctrl+Shift+B)",
     fullscreen: "Toggle fullscreen",
     minimize: "Minimize window",
     maximize: "Maximize or restore window",
@@ -297,9 +305,13 @@ const EN: Dictionary = {
     backgroundTrackingLabel: "Background Playtime Tracking",
     backgroundTrackingDesc: "Store background tracking preference for games launched outside LIQUORA (Phase 4).",
     autoStartLabel: "Start with Windows",
-    autoStartDesc: "Store preference for automatic launch at Windows sign-in (wired to OS startup in Phase 10).",
+    autoStartDesc: "Automatically launch LIQUORA on Windows sign-in via HKCU Run registry.",
+    minimizeToTrayLabel: "Minimize to System Tray",
+    minimizeToTrayDesc: "Closing the window hides LIQUORA to the system tray while background tracking stays active.",
+    discordRpcLabel: "Discord Rich Presence",
+    discordRpcDesc: "Broadcast your currently tracked LIQUORA game to local Discord over native IPC (opt-in).",
     portableModeLabel: "Portable Data Mode",
-    portableModeDesc: "Keep configuration flag ready for self-contained portable installs.",
+    portableModeDesc: "Write a portable.flag marker beside the executable for self-contained portable data storage.",
     testToastButton: "Preview INK Trophy Toast",
     storageTitle: "Database & Local Storage",
     aboutTitle: "About LIQUORA",
@@ -324,6 +336,7 @@ const ID: Dictionary = {
     achievements: "INK Trophy",
     playtime: "INK Pulse",
     vault: "INK Vault",
+    workshop: "INK Workshop",
     downloads: "Unduhan",
     profile: "INK Passport",
     designSystem: "Sistem Desain",
@@ -336,6 +349,7 @@ const ID: Dictionary = {
   titlebar: {
     dbConnected: "SQLite WAL",
     previewMode: "Pratinjau",
+    bigPicture: "Mode Big Picture (Ctrl+Shift+B)",
     fullscreen: "Mode layar penuh",
     minimize: "Perkecil jendela",
     maximize: "Perbesar atau pulihkan jendela",
@@ -455,9 +469,13 @@ const ID: Dictionary = {
     backgroundTrackingLabel: "Pelacakan Playtime Latar Belakang",
     backgroundTrackingDesc: "Simpan preferensi pemantauan proses game yang dibuka di luar LIQUORA (Phase 4).",
     autoStartLabel: "Jalankan Saat Windows Menyala",
-    autoStartDesc: "Simpan preferensi startup otomatis Windows (terhubung ke OS di Phase 10).",
+    autoStartDesc: "Jalankan LIQUORA otomatis saat masuk Windows melalui registry startup HKCU.",
+    minimizeToTrayLabel: "Sembunyikan ke System Tray",
+    minimizeToTrayDesc: "Menutup jendela akan menyembunyikan LIQUORA ke system tray agar pelacakan tetap aktif.",
+    discordRpcLabel: "Discord Rich Presence",
+    discordRpcDesc: "Tampilkan game yang sedang dilacak LIQUORA di profil Discord lokal melalui IPC (opsional).",
     portableModeLabel: "Mode Data Portabel",
-    portableModeDesc: "Siapkan preferensi penyimpanan lokal untuk mode portabel.",
+    portableModeDesc: "Buat penanda portable.flag di samping aplikasi untuk penyimpanan data mandiri.",
     testToastButton: "Uji Notifikasi INK Trophy",
     storageTitle: "Database & Penyimpanan Lokal",
     aboutTitle: "Tentang LIQUORA",
