@@ -981,6 +981,55 @@ export interface DesktopIntegrationStatus {
   trayActive: boolean;
 }
 
+export interface CloudSyncConfigInput {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  enabled: boolean;
+}
+
+export interface CloudSyncStatus {
+  enabled: boolean;
+  configured: boolean;
+  supabaseUrl: string;
+  hasAnonKey: boolean;
+  authenticated: boolean;
+  userEmail: string | null;
+  userId: string | null;
+  lastSyncAt: string | null;
+  lastSyncDirection: string | null;
+  lastSyncSummary: string | null;
+}
+
+export interface SyncPushReport {
+  syncedAt: string;
+  payloadBytes: number;
+  encryptedBytes: number;
+  payloadSha256: string;
+  destination: string;
+}
+
+export interface SyncPullReport {
+  syncedAt: string;
+  payloadSha256: string;
+  gamesImported: number;
+  gamesSkipped: number;
+  collectionsImported: number;
+  achievementsImported: number;
+  unlocksImported: number;
+}
+
+export interface CloudSaveEntry {
+  objectPath: string;
+  name: string;
+  sizeBytes: number;
+  updatedAt: string | null;
+}
+
+export interface InkOverlayStatus {
+  visible: boolean;
+  shortcut: string;
+}
+
 export interface AppErrorPayload {
   code: string;
   message: string;

@@ -15,9 +15,11 @@ import type {
   GamePlatform,
   LanguageCode,
   NotificationPosition,
+  SaveBackupRecord,
   ScanDirectory,
   SystemHealth,
 } from "@/types/ipc";
+import { CloudSyncPanel } from "./CloudSyncPanel";
 import { EmulatorsPanel } from "./EmulatorsPanel";
 import { GameDirectoriesPanel } from "./GameDirectoriesPanel";
 import { IntegrationsPanel } from "./IntegrationsPanel";
@@ -30,6 +32,7 @@ interface SettingsViewProps {
   scanDirectories: ScanDirectory[];
   emulatorProfiles: EmulatorProfile[];
   desktopStatus?: DesktopIntegrationStatus | null;
+  vaultBackups?: SaveBackupRecord[];
   onUpdateSetting: <K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K],
@@ -52,6 +55,7 @@ export function SettingsView({
   scanDirectories,
   emulatorProfiles,
   desktopStatus,
+  vaultBackups = [],
   onUpdateSetting,
   onAddScanDirectory,
   onToggleScanDirectory,
@@ -274,6 +278,11 @@ export function SettingsView({
           </div>
         </dl>
       </Surface>
+
+      <CloudSyncPanel
+        vaultBackups={vaultBackups}
+        onSynced={onPlaytimeSynced}
+      />
 
       <IntegrationsPanel
         onOpenPlatformSync={onOpenPlatformSync}

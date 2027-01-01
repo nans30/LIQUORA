@@ -77,6 +77,7 @@ import {
   subscribePlaytimeUpdated,
   subscribeScanDirChanged,
   toggleFullscreenWindow,
+  toggleInkOverlay,
   updateDiscordPresence,
 } from "@/lib/ipc";
 import { useAchievementsStore } from "@/stores/achievementsStore";
@@ -572,6 +573,11 @@ export function App() {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         setBigPictureOpen((prev) => !prev);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        void toggleInkOverlay();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
@@ -1125,6 +1131,7 @@ export function App() {
                       scanDirectories={scanDirectories}
                       emulatorProfiles={emulatorProfiles}
                       desktopStatus={desktopStatus}
+                      vaultBackups={vaultOverview?.backups ?? []}
                       onUpdateSetting={async (key, value) => {
                         await setSetting(key, value);
                         if (

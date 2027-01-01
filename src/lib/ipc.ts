@@ -15,6 +15,9 @@ import type {
   ApplyManualMatchInput,
   AppSettings,
   BackupVerifyResult,
+  CloudSaveEntry,
+  CloudSyncConfigInput,
+  CloudSyncStatus,
   CollectionSummary,
   CreateEmulatorProfileInput,
   CreateLocalAchievementInput,
@@ -36,6 +39,7 @@ import type {
   ImportPlatformPlaytimeInput,
   ImportSummary,
   InkHuntOverview,
+  InkOverlayStatus,
   LaunchResult,
   LibraryBackupExportReport,
   LibraryBackupImportReport,
@@ -63,6 +67,8 @@ import type {
   SteamAchievementSyncReport,
   SteamIntegrationConfig,
   SteamPlaytimeSyncReport,
+  SyncPullReport,
+  SyncPushReport,
   SystemHealth,
   ThemeDefinition,
   UpdateAchievementProgressInput,
@@ -1448,6 +1454,134 @@ export async function subscribeBigPictureToggle(
   return listen("liquora://toggle-big-picture", () => {
     handler();
   });
+}
+
+export async function getCloudSyncStatus(): Promise<CloudSyncStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      enabled: false,
+      configured: false,
+      supabaseUrl: "",
+      hasAnonKey: false,
+      authenticated: false,
+      userEmail: null,
+      userId: null,
+      lastSyncAt: null,
+      lastSyncDirection: null,
+      lastSyncSummary: null,
+    };
+  }
+  return invoke<CloudSyncStatus>("get_cloud_sync_status");
+}
+
+export async function saveCloudSyncConfig(
+  input: CloudSyncConfigInput,
+): Promise<CloudSyncStatus> {
+  if (!isTauriRuntime()) return getCloudSyncStatus();
+  return invoke<CloudSyncStatus>("save_cloud_sync_config", { input });
+}
+
+export async function cloudSyncSignIn(
+  email: string,
+  password: string,
+): Promise<CloudSyncStatus> {
+  if (!isTauriRuntime()) {
+    throw new Error("Supabase sign-in requires the LIQUORA desktop runtime.");
+  }
+  return invoke<CloudSyncStatus>("cloud_sync_sign_in", { email, password });
+}
+
+export async function cloudSyncSignUp(
+  email: string,
+  password: string,
+): Promise<CloudSyncStatus> {
+  if (!isTauriRuntime()) {
+    throw new Error("Supabase sign-up requires the LIQUORA desktop runtime.");
+  }
+  return invoke<CloudSyncStatus>("cloud_sync_sign_up", { email, password });
+}
+
+export async function cloudSyncSignOut(): Promise<CloudSyncStatus> {
+  if (!isTauriRuntime()) return getCloudSyncStatus();
+  return invoke<CloudSyncStatus>("cloud_sync_sign_out");
+}
+
+export async function cloudSyncPush(passphrase: string): Promise<SyncPushReport> {
+  if (!isTauriRuntime()) {
+    throw new Error("INK Sync push requires the LIQUORA desktop runtime.");
+  }
+  return invoke<SyncPushReport>("cloud_sync_push", { passphrase });
+}
+
+export async function cloudSyncPull(passphrase: string): Promise<SyncPullReport> {
+  if (!isTauriRuntime()) {
+    throw new Error("INK Sync pull requires the LIQUORA desktop runtime.");
+  }
+  return invoke<SyncPullReport>("cloud_sync_pull", { passphrase });
+}
+
+export async function exportEncryptedSyncFile(
+  passphrase: string,
+  filePath: string,
+): Promise<SyncPushReport> {
+  if (!isTauriRuntime()) {
+    throw new Error("Encrypted sync export requires the LIQUORA desktop runtime.");
+  }
+  return invoke<SyncPushReport>("export_encrypted_sync_file", { passphrase, filePath });
+}
+
+export async function importEncryptedSyncFile(
+  passphrase: string,
+  filePath: string,
+): Promise<SyncPullReport> {
+  if (!isTauriRuntime()) {
+    throw new Error("Encrypted sync import requires the LIQUORA desktop runtime.");
+  }
+  return invoke<SyncPullReport>("import_encrypted_sync_file", { passphrase, filePath });
+}
+
+export async function cloudSaveUpload(
+  backupId: string,
+  passphrase: string,
+): Promise<string> {
+  if (!isTauriRuntime()) {
+    throw new Error("Cloud save upload requires the LIQUORA desktop runtime.");
+  }
+  return invoke<string>("cloud_save_upload", { backupId, passphrase });
+}
+
+export async function cloudSaveList(gameId?: string): Promise<CloudSaveEntry[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<CloudSaveEntry[]>("cloud_save_list", { gameId: gameId ?? null });
+}
+
+export async function cloudSaveDownload(
+  objectPath: string,
+  passphrase: string,
+  targetZipPath: string,
+): Promise<number> {
+  if (!isTauriRuntime()) {
+    throw new Error("Cloud save download requires the LIQUORA desktop runtime.");
+  }
+  return invoke<number>("cloud_save_download", {
+    objectPath,
+    passphrase,
+    targetZipPath,
+  });
+}
+
+export async function toggleInkOverlay(): Promise<InkOverlayStatus> {
+  if (!isTauriRuntime()) {
+    return { visible: false, shortcut: "Ctrl+Shift+O" };
+  }
+  return invoke<InkOverlayStatus>("toggle_ink_overlay");
+}
+
+export async function getInkOverlayStatus(): Promise<InkOverlayStatus> {
+  if (!isTauriRuntime()) {
+    return { visible: false, shortcut: "Ctrl+Shift+O" };
+  }
+  return invoke<InkOverlayStatus>("get_ink_overlay_status");
 }
 
 export async function minimizeWindow(): Promise<void> {
